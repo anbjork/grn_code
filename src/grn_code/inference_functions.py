@@ -202,6 +202,160 @@ def lasso_T_density(data, target_density):
 
 
 
+def lasso_T_cv_path(
+        data,
+        path_output_dir,
+        test_fraction = 0.2,
+        n_alphas = 60,
+        alpha_min_ratio = 1e-7,
+        ):
+    '''
+    LASSO with the density picked automatically from held out prediction error.
+
+    Same regression as lasso_T_density (genesnake 'lasso_density'): one
+    LASSO per perturbed gene i, predicting -P[:, i] from all of Y. The
+    difference is how alpha is chosen. Cells are split into a train and test
+    set, stratified on perturbation, so every perturbation is in both sets.
+    The full regularisation path is fit on the train set, on one global alpha
+    grid shared by all regressions, from an empty network down to a full one.
+    Train and test MSE are recorded for every regression and alpha.
+
+    Returns the network (fit on the train set) at the alpha with the lowest
+    test MSE, averaged over regressions. The whole path, with errors and
+    coefficients, is saved to path_output_dir / '<dataset id>.pkl' for
+    inspection.
+
+    Output network: [regressions (perturbed genes) x predictors (genes)],
+    the same orientation as lasso_T_density.
+    '''
+    from sklearn.linear_model import lasso_path
+    from threadpoolctl import threadpool_limits
+    import warnings
+    from sklearn.exceptions import ConvergenceWarning
+
+    m = 'lasso_T_cv_path_test_min'
+    anton_util.log_timestamp(f'Running {m}...')
+
+    Y = data['Y']
+    P = data['P']
+    assert all(Y.index == P.index) and all(Y.columns == P.columns)
+    genes = list(Y.columns)
+    X_all = np.asarray(Y, dtype = float)
+    T_all = -np.asarray(P, dtype = float)
+
+    # Stratified split on perturbation labels (row index), so every
+    # perturbation, controls included, is present in both sets.
+    seed = int(np.random.SeedSequence().entropy % (2 ** 32))
+    rng = np.random.default_rng(seed)
+    labels = np.asarray(Y.index)
+    test_mask = np.zeros(len(labels), dtype = bool)
+    for label in np.unique(labels):
+        iis = np.flatnonzero(labels == label)
+        n_test = int(round(test_fraction * len(iis)))
+        if len(iis) >= 2:
+            n_test = min(max(n_test, 1), len(iis) - 1)
+        else:
+            n_test = 0
+        test_mask[rng.choice(iis, size = n_test, replace = False)] = True
+
+    X_tr, T_tr = X_all[~test_mask], T_all[~test_mask]
+    X_te, T_te = X_all[test_mask], T_all[test_mask]
+    n_tr = X_tr.shape[0]
+
+    # Centre on train means, which is equivalent to fitting an intercept
+    x_mean = X_tr.mean(axis = 0)
+    t_mean = T_tr.mean(axis = 0)
+    Xc_tr = X_tr - x_mean
+    Tc_tr = T_tr - t_mean
+    Xc_te = X_te - x_mean
+
+    gram = Xc_tr.T @ Xc_tr
+    Xy = Xc_tr.T @ Tc_tr  # [predictors x regressions]
+
+    # One global grid. At alpha_top every regression is empty
+    # (sklearn objective: 1/(2n) ||y - Xw||^2 + alpha ||w||_1)
+    alpha_top = np.abs(Xy).max() / n_tr
+    alphas = np.logspace(
+            np.log10(alpha_top),
+            np.log10(alpha_top * alpha_min_ratio),
+            n_alphas,
+            )
+
+    n_genes = len(genes)
+    # coefs[a, i, j]: alpha a, regression i, predictor j
+    coefs = np.zeros((n_alphas, n_genes, n_genes))
+    n_convergence_warnings = 0
+    with threadpool_limits(limits = 5), warnings.catch_warnings(record = True) as caught:
+        warnings.simplefilter('always', ConvergenceWarning)
+        for ii in range(n_genes):
+            _, path, _ = lasso_path(
+                    Xc_tr, Tc_tr[:, ii],
+                    alphas = alphas,
+                    precompute = gram,
+                    Xy = Xy[:, ii],
+                    max_iter = 10000,
+                    tol = 1e-6,
+                    )
+            coefs[:, ii, :] = path.T
+        n_convergence_warnings = sum(
+                issubclass(w.category, ConvergenceWarning) for w in caught)
+    if n_convergence_warnings > 0:
+        anton_util.log_timestamp(
+                f'{m}: {n_convergence_warnings} convergence warnings')
+
+    # Errors per alpha and regression. Prediction = Xc @ coefs[a].T + t_mean
+    def mse(Xc, T):
+        out = np.empty((n_alphas, n_genes))
+        for a in range(n_alphas):
+            pred = Xc @ coefs[a].T + t_mean
+            out[a] = np.mean((T - pred) ** 2, axis = 0)
+        return out
+    train_mse = mse(Xc_tr, T_tr)
+    test_mse = mse(Xc_te, T_te)
+
+    selected = int(np.argmin(test_mse.mean(axis = 1)))
+
+    offdiag = ~np.eye(n_genes, dtype = bool)
+    edges_per_gene = np.array(
+            [np.count_nonzero(c[offdiag]) / n_genes for c in coefs])
+    anton_util.log_timestamp(
+            f'{m}: alpha range {alphas[0]:.3g} .. {alphas[-1]:.3g}, '
+            f'edges per gene {edges_per_gene[0]:.3g} .. {edges_per_gene[-1]:.3g}'
+            f' (full: {n_genes - 1}), '
+            f'selected alpha index {selected}, '
+            f'edges per gene {edges_per_gene[selected]:.3g}')
+
+    path_output_dir = Path(path_output_dir)
+    path_output_dir.mkdir(parents = True, exist_ok = True)
+    record = {
+            'meta': data['meta'],
+            'method': m,
+            'genes': genes,
+            'alphas': alphas,
+            'train_mse': train_mse,
+            'test_mse': test_mse,
+            'train_var': T_tr.var(axis = 0),
+            'test_var': T_te.var(axis = 0),
+            'n_train': n_tr,
+            'n_test': X_te.shape[0],
+            'seed': seed,
+            'test_fraction': test_fraction,
+            'selected_index': selected,
+            'n_convergence_warnings': n_convergence_warnings,
+            'coefs': coefs.astype(np.float32),
+            }
+    anton_util.pickle_object(
+            record,
+            path_output_dir / f'{data["meta"]["dataset id"]}.pkl',
+            )
+
+    network = pd.DataFrame(coefs[selected], index = genes, columns = genes)
+    return {m: network}
+
+
+
+
+
 def zscore_without_controls(data):
 
     estimated_networks = {}
