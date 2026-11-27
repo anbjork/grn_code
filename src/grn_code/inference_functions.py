@@ -182,20 +182,20 @@ def lasso_T_density(data, target_density):
     P = data['P']
     Y = data['Y']
 
+    # The density search runs on the untransposed problem. Both
+    # orientations are returned; transposing only happens afterwards.
     m = 'lasso_density'
     anton_util.log_timestamp(f'Running {m}_{target_density}...')
     en = gs.inference.infer_networks(
         Y=Y, P=P,
         method=m,
         target_density = target_density)
-    en = en.T
-
-    m = m + f'_T_density_{target_density}'
 
     if np.any(np.isnan(en)):
-        raise ValueError(f'NaN values in {m} output')
+        raise ValueError(f'NaN values in {m}_{target_density} output')
 
-    estimated_networks[m] = en
+    estimated_networks[f'{m}_{target_density}'] = en
+    estimated_networks[f'{m}_T_density_{target_density}'] = en.T
     return estimated_networks
 
 

@@ -22,8 +22,6 @@ VARS_TO_STRATIFY = [
 ]
 drop_methods = [
         'mean_difference_controls_only',
-        'bigsm',
-        'lsco',
         'perfect_inference_all_genes',
         'perfect_inference_filtered_genes',
         'zscore_ab',
@@ -31,14 +29,19 @@ drop_methods = [
 verbose_dspin_label = 'dspin__use_perturbation_matrix_True__perturbation_knockdown_value_-0.9__use_prior_h_True'
 method_label_translations = {
     verbose_dspin_label: 'D-SPIN',
-    'lsco.T': 'LSCO',
+    'lsco': 'LSCO',
+    'lsco.T': 'LSCO.T',
     'zscore_dream3': 'Zscore',
-    'bigsm_T': 'BiGSM',
+    'bigsm': 'BiGSM',
+    'bigsm_T': 'BiGSM.T',
     'correlation': 'Correlation',
     'deepsem': 'DeepSEM',
-    'lasso_density_T_density_0.3': 'LASSO, density 0.3',
-    'lasso_density_T_density_1': 'LASSO, density 1',
-    'lasso_density_T_density_10': 'LASSO, density 10',
+    'lasso_density_0.3': 'LASSO, density 0.3',
+    'lasso_density_1': 'LASSO, density 1',
+    'lasso_density_10': 'LASSO, density 10',
+    'lasso_density_T_density_0.3': 'LASSO.T, density 0.3',
+    'lasso_density_T_density_1': 'LASSO.T, density 1',
+    'lasso_density_T_density_10': 'LASSO.T, density 10',
     'mean_difference': 'Mean Difference',
     'psgrn': 'PSGRN',
     'random': 'Random',
@@ -113,8 +116,23 @@ def plot_metrics(output_path, major_col, minor_col):
     if pretty:
         for method in drop_methods:
             df_raw = df_raw.loc[df_raw['method'] != method, :]
-        for before, after in method_label_translations.items():
-            df_raw.loc[df_raw['method'] == before, 'method'] = after
+
+    # Picked on raw method names, before translation
+    from grn_code.preferred_preprocessing import pick_preferred
+    df_preferred_raw = pick_preferred(df_raw)
+
+    def translate(df):
+        df = df.copy()
+        if pretty:
+            for before, after in method_label_translations.items():
+                df.loc[df['method'] == before, 'method'] = after
+        return df
+
+    df_raw = translate(df_raw)
+    df_preferred_raw = translate(df_preferred_raw)
+    df_preferred_raw['method'] = (df_preferred_raw['method']
+            + df_preferred_raw['variant'])
+    df_preferred_raw = df_preferred_raw.drop(columns = 'variant')
 
     df_long = to_long(label_data_cases(df_raw))
     output_dir = Path(output_path) / 'simulated' / 'plots'
@@ -140,19 +158,8 @@ def plot_metrics(output_path, major_col, minor_col):
             plt.close()
 
     anton_util.log_timestamp('picking preferred preprocessings...')
-    not_zscores = [
-            'D-SPIN',
-            ]
-    zscores = list(set(df_long['method']) - set(not_zscores))
-    transforms2 = ['none', 'zscores']
-    dfs = []
-    for t2, methods in zip(transforms2, [not_zscores, zscores]):
-        for method in methods:
-            df = df_long.loc[df_long['method'] == method, :]
-            df = df.loc[df['transform 2'] == t2, :]
-            dfs.append(df)
-    import pandas as pd
-    df_preferred = pd.concat(dfs, axis=0)
+    # See grn_code/preferred_preprocessing.py
+    df_preferred = to_long(label_data_cases(df_preferred_raw))
 
     for major_val in df_preferred[major_col].unique():
         df_major = df_preferred[df_preferred[major_col] == major_val]

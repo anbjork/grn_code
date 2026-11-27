@@ -20,11 +20,12 @@ def configure():
     cell_counts = [2, 5, 10, 15, 25, 50, 75, 100, 125, 150, 200, 250, 300]
     vars['cell_count'] = cell_counts
 
+    # The easy data case (see data_cases). SNR was 0.5.
     template =  {
         'negbin_prob': 0.5,
         'dispersion': 0.1,
         'cell_count': 180,
-        'snr': 0.5,
+        'snr': 1,
         }
 
     data_cases = {}
@@ -60,14 +61,17 @@ def configure():
     #         'shuffle': [False],
     #         'compute differences': [False, True],
     #         }
+    # As in data_cases, but bulks only for now (single cells come later).
+    # Each method's preferred combination is picked in plotting, see
+    # grn_code/preferred_preprocessing.py.
     preprocessing_options = {
-            'cell normalised': [True],
-            'read normalised': [False],
+            'cell normalised': [False],
+            'read normalised': ['median'],
             'transform 1': ['log1p'],
-            'transform 2': ['zscores'],
-            'pseudo_bulk': [False],
+            'transform 2': ['none', 'zscores'],
+            'pseudo_bulk': [2],
             'shuffle': [False],
-            'compute differences': [False],
+            'compute differences': [False, True],
             }
 
 
@@ -95,14 +99,18 @@ def configure():
             # functions.lsco_T_without_controls,
             # functions.inspre_inference,
             # functions.inspre_inference_hdf5,
-            functions.psgrn_inference,
+            # Slow methods off for the first look with the new
+            # preprocessing. Lasso is too slow for this many datasets.
+            # functions.psgrn_inference,
             # functions.deepsem_inference,
-            functions.regdiffusion_inference,
-            functions.bigsm_inference,
+            # functions.regdiffusion_inference,
             # functions.dspin_inference,
-            functions.dspin_inference_wrapper,
-            *lassos,
+            # functions.dspin_inference_wrapper,
+            # *lassos,
             # functions.genie3_inference,
+            # Last: inference runs one method at a time over all datasets,
+            # so the rest is done if this one has to be interrupted
+            functions.bigsm_inference,
             ]
 
 
