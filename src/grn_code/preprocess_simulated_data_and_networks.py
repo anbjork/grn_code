@@ -17,10 +17,11 @@ def update_datasets(
     updated = []
     for ii, dataset in enumerate(datasets):
         function_kwargs['index'] = ii
+        original_dataset = deepcopy(dataset)
         anton_util.log_timestamp(f'dataset {ii}...')
         for option in function_options:
             # In case the update function modifies in place
-            dataset = deepcopy(dataset)
+            dataset = deepcopy(original_dataset)
             anton_util.log_timestamp(f'{option}...')
             updated.append(update_function(dataset, option, **function_kwargs))
     return updated
