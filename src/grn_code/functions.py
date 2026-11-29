@@ -331,6 +331,11 @@ def transform(dataset, transform, **kwargs):
         df = np.log1p(df)
     elif transform == 'zscores':
         df = (df - df.mean()) / df.std()
+    # The two halves of zscores, to tell their effects apart
+    elif transform == 'centred':
+        df = df - df.mean()
+    elif transform == 'scaled':
+        df = df / df.std()
     elif transform == 'none':
         pass
     else:
@@ -440,7 +445,13 @@ def record_dropout_fractions(datasets, when):
 
 
 
-def compute_differences(dataset, do_or_not: bool, **kwargs):
+def compute_differences(dataset, do_or_not: bool | str, **kwargs):
+    '''
+    False: keep Y as is. True: subtract the mean control profile and drop
+    the control rows (log-fold changes when Y is on a log scale).
+    'drop controls': drop the control rows without subtracting, to tell the
+    two effects apart.
+    '''
 
     Y = dataset['Y']
     if not do_or_not:
@@ -448,6 +459,12 @@ def compute_differences(dataset, do_or_not: bool, **kwargs):
         return out
 
     ct_bool = (Y.index == 'control')
+    if do_or_not == 'drop controls':
+        out = update_dataset_default(
+                dataset, Y.loc[~ct_bool, :], 'control_delta', do_or_not)
+        return out
+    elif do_or_not is not True:
+        raise ValueError(f'compute differences: unknown option {do_or_not!r}')
     control_cells = Y.loc[ct_bool, :]
     control = control_cells.mean(axis=0)
     Y = Y.loc[~ct_bool, :]
