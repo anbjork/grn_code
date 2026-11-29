@@ -20,32 +20,106 @@ def save_run_metadata(output_path):
         json.dump(metadata, f, indent=2)
 
 
+def as_inference_entries(inference_functions):
+    '''
+    Config entries are a function, or (function, dataset_filter). A
+    dataset_filter is {preprocessing option: [allowed values]}; the method
+    runs only on datasets whose preprocessing matches every key. No filter
+    means all datasets. Returns a list of (function, filter or None).
+    '''
+    entries = []
+    for entry in inference_functions:
+        if callable(entry):
+            entries.append((entry, None))
+        elif (isinstance(entry, tuple) and len(entry) == 2
+                and callable(entry[0]) and isinstance(entry[1], dict)):
+            entries.append(entry)
+        else:
+            raise TypeError(
+                    'inference_functions entries must be a function or '
+                    f'(function, dataset_filter), got {entry!r}')
+    return entries
+
+
+def check_dataset_filters(entries, preprocessing_options):
+    '''
+    Before running anything: every filter key is a preprocessing option,
+    every allowed value is configured for it, and every filter matches at
+    least one preprocessing combination.
+    '''
+    from grn_code.preprocess_simulated_data_and_networks import (
+            OPTION_KEYS, expand_combinations)
+    combinations = expand_combinations(preprocessing_options)
+    for f, dataset_filter in entries:
+        if dataset_filter is None:
+            continue
+        name = f.__name__
+        for key, allowed in dataset_filter.items():
+            if key not in OPTION_KEYS:
+                raise ValueError(
+                        f'{name}: filter key {key!r} is not a preprocessing '
+                        f'option; options are {list(OPTION_KEYS)}')
+            if not isinstance(allowed, list) or not allowed:
+                raise ValueError(
+                        f'{name}: filter values for {key!r} must be a '
+                        f'non-empty list, got {allowed!r}')
+            configured = [c[key] for c in combinations]
+            for value in allowed:
+                if not any(_same(value, v) for v in configured):
+                    raise ValueError(
+                            f'{name}: filter value {value!r} for {key!r} is '
+                            'not in the preprocessing options')
+        n = sum(_matches(c, dataset_filter) for c in combinations)
+        if n == 0:
+            raise ValueError(
+                    f'{name}: filter {dataset_filter} matches no '
+                    'preprocessing combination')
+        print(f'{name}: filter {dataset_filter} matches {n} of '
+                f'{len(combinations)} preprocessing combinations')
+
+
+def _same(a, b):
+    # Keep False and 0 (True and 1) apart
+    return type(a) is type(b) and a == b
+
+
+def _matches(combination, dataset_filter):
+    return all(any(_same(combination[k], v) for v in allowed)
+            for k, allowed in dataset_filter.items())
+
+
+def dataset_matches(meta, dataset_filter):
+    '''Match a dataset's meta data against a filter on option keys'''
+    from grn_code.preprocess_simulated_data_and_networks import meta_label
+    if dataset_filter is None:
+        return True
+    return _matches(
+            {k: meta[meta_label(k)] for k in dataset_filter}, dataset_filter)
+
+
 def run_pipeline(
         config,
         output_base_path,
         ):
 
-    def handle_perfect_inference(config):
-        def bind_location_of_cheat(config):
-            previous_inference_function = config['inference_functions'][ii]
+    entries = as_inference_entries(config['inference_functions'])
+    check_dataset_filters(entries, config['preprocessing_options'])
+
+    def handle_perfect_inference(entries):
+        matches = [
+                ii for ii, (f, _) in enumerate(entries)
+                if f.__name__ == 'perfect_inference'
+                ]
+        if len(matches) > 1:
+            raise ValueError('Multiple perfect_inference functions found')
+        for ii in matches:
+            previous_inference_function, dataset_filter = entries[ii]
             def perfect_inference(data):
                 return previous_inference_function(
                         data,
                         location_of_cheat_sheet = pipeline_output_path,
                         )
-            config['inference_functions'][ii] = perfect_inference
-
-        matches = [
-                ii for ii, f in enumerate(config['inference_functions'])
-                if f.__name__ == 'perfect_inference'
-                ]
-        if len(matches) == 0:
-            pass
-        elif len(matches) == 1:
-            ii = matches[0]
-            bind_location_of_cheat(config)
-        else:
-            raise ValueError('Multiple perfect_inference functions found')
+            entries[ii] = (perfect_inference, dataset_filter)
 
     pipeline_output_path = output_base_path / 'in_pipeline'
     pipeline_output_path.mkdir(exist_ok=True, parents=True)
@@ -92,11 +166,11 @@ def run_pipeline(
             preprocessing_options = config['preprocessing_options'],
             )
 
-    handle_perfect_inference(config)
+    handle_perfect_inference(entries)
     from grn_code.inference_simulated import inference_simulated
     inference_simulated(
             output_path = pipeline_output_path,
-            inference_functions = config['inference_functions'],
+            inference_entries = entries,
             )
 
     from grn_code.benchmark_simulated import benchmark_simulated
@@ -147,7 +221,8 @@ def append_pickle(data, path):
 def inference(
         data_path,
         output_path,
-        method_function):
+        method_function,
+        dataset_filter = None):
 
     from pathlib import Path
     import anton_util
@@ -160,8 +235,23 @@ def inference(
     data_sources = anton_util.unpickle_object(path)
     # data_sources = [data_sources[3]] # Debug
 
+    n_run = sum(dataset_matches(d['meta'], dataset_filter)
+            for d in data_sources)
+    anton_util.log_timestamp(
+            f'{f_name}: running on {n_run} of {len(data_sources)} datasets, '
+            f'filter {dataset_filter}')
+    if n_run == 0:
+        # The config check at the start should make this impossible. Log
+        # and move on, so an unattended run still finishes the other methods.
+        anton_util.log_timestamp(
+                f'WARNING: {f_name}: filter {dataset_filter} matches no '
+                'dataset, skipping the method')
+        return
+
     estimated_networks = []
     for ii, data_source in enumerate(data_sources):
+        if not dataset_matches(data_source['meta'], dataset_filter):
+            continue
         anton_util.log_timestamp(f'dataset {ii}...')
         anton_util.log_timestamp(f_name)
 
