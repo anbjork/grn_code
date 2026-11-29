@@ -272,3 +272,15 @@ The pipeline crossed every option for every method. So bulk-only options (contro
 - The remaining ~60% of LSCO's high-SNR decline.
 - **Memory for the next parameter_cross run.** simulations.pkl is 28 GB. With two grids, preprocessing holds the scanpy-processed data plus one full copy (an estimated ~40 GB peak, 64 GB available), and the single-cell datasets add ~20 GB to preprocessed_data.pkl, which each inference step loads.
 - **External methods in this clone:** DeepSEM, BiGSM, PSGRN (in-tree), regdiffusion, dspin and R `inspre` are available. GENIE3 is missing here (it's in the original clone, not in setup.sh). `preferred()` treats `genie3.T` as transposed (single cells); revisit before running GENIE3.
+
+### 2026-11-30: data_cases levels, GENIE3 orientation, findings moved
+
+- **findings.md moved to the repo root.** It now covers more than snr_transpose. Paths in earlier entries ("this file" under `analyses/snr_transpose/`) refer to its old location.
+- **Added to the ideas for future methods:** lsco.T with a large but finite ridge (c ≈ 10). It is the marginal estimate minus a first-order correction for indirect effects, so it undoes some of the infinite-ridge shrinkage rather than adding more. Beat mean difference by 0.11–0.17 in the 2026-11-29 check; untested against z-score at low SNR.
+- **data_cases levels.** Calibrating to crossover points would make methods look equal there, which hides the contrasts. Chosen instead from the parameter_cross curves (mean AUPR gain, bulks) where the contrasts are clear but not everything bulked is at zero:
+  - lower SNR 0.05: BiGSM 0.02, LSCO 0.02, bulk z-score 0.18 (single-cell z-score not yet measured in parameter_cross).
+  - higher dropout 30: BiGSM 0.13, LSCO 0.09, bulk z-score 0.38.
+  - hard: SNR 0.05 + dispersion 30. Easy unchanged.
+  - Was 0.015 / 70, where bulked methods were all near zero. SNR 0.1 and dispersion 15 were near crossovers (all methods ~0.2–0.4).
+  - Data cases' main role may become running the slow methods, which parameter_cross can't afford, at a few representative points.
+- **GENIE3's orientation (the first transpose mystery).** GENIE3 scores how much gene r helps predict target t across all samples. Target t's variance is dominated by the samples where t itself is knocked down, and the genes that shift in those samples are t's downstream targets. So its responders get the importance and are labelled regulators: the causal direction is flipped. A real regulator's knockdown only moves t by an attenuated amount, so it explains less of t's variance. Same underlying information as the lsco.T mystery (perturbation data says "perturbing j moves i", and marginal readings of that come out in the transposed orientation), but a different mechanism: a regression design issue, not noise. Prediction: genie3.T beats genie3 at all SNRs, unlike lsco.T, which only wins at low SNR. The perturbation-aware random forest idea (leave out the target's own knockdown samples) removes the effect.
