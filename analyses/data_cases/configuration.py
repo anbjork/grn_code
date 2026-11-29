@@ -60,23 +60,29 @@ def configure():
             #     'cell_count': cell_count,
             #     'snr': 0.03,
             #     },
-            'lower snr 0.015': {
+            # Levels from the parameter_cross curves (AUPR gain, bulks), chosen
+            # for clear contrasts rather than crossovers. At SNR 0.05 least
+            # squares is gone (0.02) while bulk z-score keeps 0.18; at
+            # dispersion 30 least squares is nearly gone (0.09-0.13) while bulk
+            # z-score keeps 0.38. Were 0.015 and 70, where nearly everything
+            # bulked was at zero.
+            'lower snr 0.05': {
                 'negbin_prob': negbin_prob,
                 'dispersion': 0.1,
                 'cell_count': cell_count,
-                'snr': 0.015,
+                'snr': 0.05,
                 },
-            'higher dropout 70': {
+            'higher dropout 30': {
                 'negbin_prob': negbin_prob,
-                'dispersion': 70,
+                'dispersion': 30,
                 'cell_count': cell_count,
                 'snr': 1,
                 },
             'hard': {
                 'negbin_prob': negbin_prob,
-                'dispersion': 70,
+                'dispersion': 30,
                 'cell_count': cell_count,
-                'snr': 0.015,
+                'snr': 0.05,
                 },
             }
 
