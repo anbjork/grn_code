@@ -12,10 +12,17 @@ def update_datasets(
         function_options,
         function_kwargs = {},
         ):
+    '''
+    Consumes the input list (it is empty afterwards), so the old and new
+    lists are never both fully in memory.
+    '''
     from copy import deepcopy
     anton_util.log_timestamp(f'{update_function}...')
     updated = []
-    for ii, dataset in enumerate(datasets):
+    ii = -1
+    while datasets:
+        ii += 1
+        dataset = datasets.pop(0)
         function_kwargs['index'] = ii
         original_dataset = deepcopy(dataset)
         anton_util.log_timestamp(f'dataset {ii}...')
@@ -63,8 +70,7 @@ def main(output_path, preprocessing_options):
     #     from IPython import embed; embed(colors = 'Linux')
     #     import sys; sys.exit(0)
 
-    data_raw = anton_util.unpickle_object(output_path / 'simulations.pkl')
-    datasets = data_raw
+    datasets = anton_util.unpickle_object(output_path / 'simulations.pkl')
 
 
     # datasets = datasets[:1]  # Debug
