@@ -36,6 +36,94 @@ def update_datasets(
 
 
 
+#### Preprocessing options: one grid (dict) or a list of grids ####
+#
+# Each grid is a dict {option: [values]} and expands to its cartesian
+# product. A list of grids runs each product and takes the union, as in
+# scikit-learn's ParameterGrid. Use it to avoid crossing options that only
+# make sense for some data, e.g. bulk-only options with single cells.
+
+# Option keys, in the order the steps run
+OPTION_KEYS = (
+        'shuffle',
+        'cell normalised',
+        'pseudo_bulk',
+        'read normalised',
+        'transform 1',
+        'transform 2',
+        'compute differences',
+        )
+
+# Meta data label each option writes, where it differs from the option key
+META_LABELS = {'compute differences': 'control_delta'}
+
+
+def meta_label(option_key):
+    return META_LABELS.get(option_key, option_key)
+
+
+def as_grids(preprocessing_options):
+    '''A single dict becomes a one-grid list. Raises on missing or unknown
+    option keys, and on option values that are not non-empty lists.'''
+    if isinstance(preprocessing_options, dict):
+        grids = [preprocessing_options]
+    elif isinstance(preprocessing_options, list):
+        grids = preprocessing_options
+    else:
+        raise TypeError(
+                'preprocessing_options must be a dict or a list of dicts, '
+                f'got {type(preprocessing_options).__name__}')
+    if not grids:
+        raise ValueError('preprocessing_options: empty list of grids')
+    for ii, grid in enumerate(grids):
+        keys = set(grid)
+        missing = set(OPTION_KEYS) - keys
+        unknown = keys - set(OPTION_KEYS)
+        if missing or unknown:
+            raise ValueError(
+                    f'preprocessing grid {ii}: missing keys {sorted(missing)}, '
+                    f'unknown keys {sorted(unknown)}')
+        for key, values in grid.items():
+            if not isinstance(values, list) or not values:
+                raise ValueError(
+                        f'preprocessing grid {ii}: {key!r} must be a '
+                        f'non-empty list, got {values!r}')
+    return grids
+
+
+def _strict(value):
+    # Keep False, 0 and 0.0 (and True, 1) apart when comparing combinations
+    return (type(value).__name__, value)
+
+
+def expand_combinations(preprocessing_options):
+    '''
+    All option combinations, as dicts {option key: value}, grid by grid.
+    Raises if a combination appears more than once, within or across grids.
+    Call it before running anything, to catch config mistakes early.
+    '''
+    import itertools
+    grids = as_grids(preprocessing_options)
+    combinations = []
+    seen = {}
+    duplicates = []
+    for ii, grid in enumerate(grids):
+        for values in itertools.product(*(grid[k] for k in OPTION_KEYS)):
+            combination = dict(zip(OPTION_KEYS, values))
+            key = tuple(_strict(v) for v in values)
+            if key in seen:
+                duplicates.append((seen[key], ii, combination))
+            else:
+                seen[key] = ii
+            combinations.append(combination)
+    if duplicates:
+        lines = '\n'.join(f'  grids {a} and {b}: {c}' for a, b, c in duplicates)
+        raise ValueError(f'Duplicate preprocessing combinations:\n{lines}')
+    return combinations
+
+
+
+
 def find_variable_columns(Y):
     stds = Y.std(axis=0)
     means = Y.abs().mean(axis=0)
@@ -102,9 +190,37 @@ def main(output_path, preprocessing_options):
 
     functions.record_dropout_fractions(datasets, 'after_filtering')
 
+    # Each grid runs on its own copy of the data; the last one consumes the
+    # original, so a single grid costs no extra memory.
+    from copy import deepcopy
+    grids = as_grids(preprocessing_options)
+    expand_combinations(grids)  # raises on duplicates
+    processed = []
+    flat_datasets_1 = []
+    for ii, grid in enumerate(grids):
+        anton_util.log_timestamp(f'preprocessing grid {ii}: {grid}')
+        last = ii == len(grids) - 1
+        grid_datasets, flat = apply_option_steps(
+                datasets if last else deepcopy(datasets), grid)
+        processed.extend(grid_datasets)
+        flat_datasets_1.extend(flat)
+    datasets = processed
+
+    finish_preprocessing(
+            datasets = datasets,
+            output_path = output_path,
+            flat_datasets_1 = flat_datasets_1,
+            number_of_variable_genes_before_filtering
+                = number_of_variable_genes_before_filtering,
+            )
 
 
 
+
+def apply_option_steps(datasets, preprocessing_options):
+    '''The configurable steps, crossing every option in one grid.
+    Returns the datasets and, per dataset, whether it had flat genes before
+    control differences.'''
 
     datasets = update_datasets(
             datasets = datasets,
@@ -177,6 +293,20 @@ def main(output_path, preprocessing_options):
         update_function = functions.compute_differences, 
         function_options = preprocessing_options['compute differences'],
         )
+
+    return datasets, flat_datasets_1
+
+
+
+
+def finish_preprocessing(
+        datasets,
+        output_path,
+        flat_datasets_1,
+        number_of_variable_genes_before_filtering,
+        ):
+    '''Gene filtering, P, ids, saving and sanity checks, on all grids'''
+    outfile = Path(output_path / 'preprocessed_data.pkl')
 
     for dataset in datasets:
         Y = dataset['Y']
