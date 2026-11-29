@@ -4,6 +4,8 @@ Status as of 2026-11-27. Simulated single-cell data (GeneSPIDER v2 `scdata.m`), 
 
 Runs are archived in `outputs/snr_transpose__runN/`. Run 8 and its figures are in `outputs/snr_transpose/` (`run8_figures/`, made by `plot_run8.py`).
 
+Later changes are appended in date order under **Update log** at the end. They may add to or reverse what the sections above say.
+
 Framing: this is a benchmark of existing methods. pbls = lsco plus pseudobulk preprocessing. Ridge is used only to explain results, not as a method. 2–5 bulks per perturbation is the headline; 1 bulk is a conditioning artefact.
 
 ## Current benchmark preprocessing
@@ -109,3 +111,126 @@ Framing: this is a benchmark of existing methods. pbls = lsco plus pseudobulk pr
 - Estimate α from control cells.
 - Try count models (e.g. PLNnetwork).
 - Try a sqrt transform.
+
+## Update log
+
+### 2026-11-28: reruns, pipeline changes, simulation seeds
+
+**Reruns started (2026-11-27, evening).** data_cases, then parameter_cross, with the preprocessing above. Fast methods, plus BiGSM in both; LASSO (densities 0.3, 1, 10) in data_cases only.
+- Easy data case and the parameter_cross template moved from SNR 0.5 to SNR 1, the top of pbls's plateau.
+- Plots show one preprocessing per method, fixed in `src/grn_code/preferred_preprocessing.py`. It is imported by the plotting scripts, not a pipeline step.
+  - Least squares (lsco, BiGSM, LASSO): 2 bulks, no transform, log-fold changes.
+  - Transposed variants: single cells, z-scores.
+  - Other methods: 2 bulks, z-scores. mean_difference, the z-score methods and correlation are also shown on single cells, for comparison.
+- `lasso_T_density` now returns both orientations.
+- `update_datasets` consumes its input list, which halves peak memory in preprocessing.
+
+**Where the time goes (data_cases timings).** Per dataset:
+
+| Method | Single cells | 2 bulks |
+|---|---|---|
+| BiGSM | 70–175 s | ~15 s |
+| LASSO | 60–190 s | ~12 s |
+
+The pipeline crossed every option for every method. So bulk-only options (control subtraction) multiplied the single-cell datasets too, and about 10 of data_cases' ~23 hours went to results that aren't plotted.
+
+**Pipeline changes (in effect from the parameter_cross run on).**
+- **Grid lists.** `preprocessing_options` can be a list of dicts, each expanded separately and then combined, as in scikit-learn's `ParameterGrid`. Duplicate combinations, unknown or missing keys, and non-list values raise at the start of `run_pipeline`, before simulation.
+- **Inference filters.** An `inference_functions` entry can be `(function, {option: [values]})`, using the config option names.
+  - At the start, a filter must use known keys and configured values (`1` doesn't match `True`), and must match at least one combination.
+  - During inference, a filter matching zero datasets logs a WARNING and skips that method, so unattended runs finish everything else.
+  - parameter_cross runs BiGSM only on its preferred combination (1 of 4), about 2 h instead of 8.
+- **Pseudobulking rewritten (`bin_bulk`).**
+  - Bulks per group = min(requested, cells in the group). Split as evenly as possible; no minimum bin size.
+  - The old minimum of 5 cells per bulk made groups under 10 cells fall back to 1 bulk, the conditioning-limit case. That hit parameter_cross's cell counts 2 and 5. It also put the remainder in the last bulk.
+  - Cells are assigned to bulks at random, without a seed, so the simulator's unlabelled clusters can't line up with bulks.
+  - The label is the requested number. The old code labelled by the last group in the loop: the control group, which by luck gave the requested number.
+  - New metadata column `pseudo_bulk min cells`: the smallest bulk, 1 for single cells.
+  - data_cases (180 cells → 90/90) splits the same as before. data_cases itself was not affected by today's changes.
+
+**Simulation seeds: duplicate datasets.**
+- In data_cases' simulations, 3 pairs of replicates were bit-for-bit identical, in both network and counts: easy 7/8, hard 5/6, hard 7/9. No pairs crossed data cases.
+- Cause: `rng("shuffle")` seeds from the clock in hundredths of a second (measured: the seed advances about 100 per second). Workers launched together reached the `rng` call within the same 10 ms.
+- So data_cases effectively has 9 independent replicates for easy and 8 for hard. Its error bars are slightly too narrow, but the results hold.
+- Earlier runs (snr_transpose runs 1–8, and older analyses) used the same mechanism and probably have some duplicates too. Not checked.
+- Fix: Python draws a seed per job from OS entropy (`secrets.randbits(32)`) and `simulate.m` sets `rng(seed)` per job. The seed is recorded as `rng_seed` in the dataset metadata. Tested: same seed → identical data, different seed → different data.
+
+**Perturbation-dependent cell loss.** scanpy filtering can remove most cells of a perturbation. In data_cases easy replicate 0, perturbation G127 went from 180 to 12 cells (median 144). With 2 bulks that gives bulks of 6 cells. `pseudo_bulk min cells` now makes such cases visible in the results.
+
+**Cell QC cutoffs removed (in effect from the parameter_cross run on).** `scanpy_preprocess` dropped cells below the 10th percentile, over the whole dataset, of genes detected and of total counts. Knocking down a highly expressed gene lowers its cells' total counts, so the cutoff removed cells by perturbation effect.
+- Worst case: data_cases easy replicate 0, where G127 is 15.5% of a control cell's counts, kept 7% of its cells. Cell loss tracked the knocked-down gene's share of counts (ρ = −0.43) and the perturbed cells' total counts (ρ = 0.53).
+- The simulator makes no empty droplets or dead cells, which is what such filters exist for. Zero-count cells are still removed after HVG selection, and flat genes later.
+- Now all cells are kept (one cell of 54,000 dropped in hard 9). data_cases still ran with the old filter.
+
+**Open, added today.**
+- Check older runs for duplicate seeds, if their conclusions depend on the replicate counts.
+- Possibly look at which perturbations lose cells in scanpy filtering, and why.
+- HVG selection (top 100 of 150 genes, seurat_v3 over all cells) is the same kind of inherited real-data step. It drops a third of the genes and, with them, their perturbations. The dropped regulators act as hidden confounders for the remaining 100 genes. Review whether to keep it.
+  - **Decided: keep it.** Unlike the cell filter, which distorted the signal within perturbations, HVG selection sets which part of the network is modelled. Real data always models a small subset with hidden regulators: often a few hundred of ~20k genes, and broad knockdown screens lose most targets to filtering or cell death. Cutting the reference to the same genes makes indirect edges through dropped regulators count as false positives, as they would in reality. A fixed 100 genes also keeps network size, and so the AUPR baseline, constant across conditions; filtering only flat genes would let size vary with dispersion and SNR. The selection is dominated by the 27,000 control cells, so the perturbations' influence on it is probably weak.
+
+### 2026-11-29: results of the reruns, and the ridge path
+
+**data_cases results.** Mean AUPR gain over replicates, preferred preprocessing. (The duplicate replicates were left out of this table by a throwaway script; from now on duplicates stay in.)
+
+| Method | Easy | SNR 0.015 | Dispersion 70 | Hard |
+|---|---|---|---|---|
+| BiGSM | 0.72 | 0.00 | 0.01 | 0.00 |
+| LSCO (AUROC 0.97 easy) | 0.70 | 0.00 | 0.01 | 0.00 |
+| LASSO, density 10 | 0.44 | 0.00 | 0.01 | 0.00 |
+| R / z-score, 2 bulks | 0.41 | 0.005 | 0.24 | 0.00 |
+| R / z-score, single cells | 0.31 | 0.12 | 0.10 | 0.01 |
+| Transposed variants, single cells | ~0.27 | ~0.11–0.12 | ~0.08–0.09 | ~0.01 |
+
+- Highest AUPR seen in this project, about twice the old peak (~0.35).
+- Single-cell z-score improved over the old runs (SNR 0.015: ~0.03 → 0.12; dispersion 70: ~0.06 → 0.10). Likely causes: median-depth normalisation and the removed cell QC.
+- At dispersion 70, LSCO.T on bulks (0.055) beats LSCO (0.008), consistent with noise-as-ridge.
+
+**LASSO density counts the diagonal.** The density target counts self-loops, and a gene's own knockdown is its strongest predictor. At density 0.3 about 25 of 28 nonzeros are on the diagonal, at density 1 about 70 of 100. The benchmark drops the diagonal, so densities 0.3 and 1 keep only a handful of off-diagonal edges. Their high top-k accuracy (precision of at most k predictions) is precision over ~3 edges per network. Fix: count only off-diagonal entries.
+
+**parameter_cross results** (bulks only, so the transposed variants fall back to bulks with z-scores).
+- Least squares (BiGSM, LSCO) lead at SNR ≥ ~0.2, ≥ ~25 cells, and dropout < ~0.75; peak ~0.75 at SNR 1. z-score leads below.
+- Curves are much tidier than in the old graphs: the large, seemingly systematic swings are gone.
+- BiGSM vs LSCO across SNR: BiGSM is ahead mainly in the transition zone (+0.07 at SNR 0.1, +0.04–0.06 at 0.2–0.3). Both collapse at the same point, ~0.05, where bulked z-score still gets 0.16. Its L2 term helps where variance starts to bite but is far too weak for low SNR.
+- LSCO.T on bulks rises and falls with SNR: AUPR gain peaks at 0.052 at SNR 0.07, down to 0.009 at 100 (AUROC 0.71 → 0.60). Explained by the ridge path below.
+- Top-k accuracy (k = number of true edges) and AUPR gain give near-identical curves. With K = P, precision = recall at the cutoff (R-precision in information retrieval, known to track average precision closely). Top-k is raw precision and AUPR gain subtracts the random baseline, hence the small offset at low values. **Decided:** AUPR gain replaces top-k accuracy as a main metric in the paper, alongside AUROC.
+
+**Heavy tails break bulks at low SNR (read-only check on data_cases, replicates 0–4).** Raw counts, one ~90-cell bulk per perturbation, crude effect matrices scored as networks (raw AUPR, both orientations, the better one kept; baseline ~0.014). Script: scratchpad `heavy_tail.py`, not kept.
+
+| | Easy | SNR 0.015 | Dispersion 70 | Hard |
+|---|---|---|---|---|
+| Share of a bulk's gene sum from its largest cell (median) | 0.03 | 0.73 | 0.26 | 0.83 |
+| AUPR, bulk log-fold change | 0.27 | 0.017 | 0.17 | 0.016 |
+| AUPR, same, top 2 cells per gene dropped | 0.27 | 0.035 | 0.14 | 0.024 |
+| AUPR, single cells, mean log1p difference | 0.22 | 0.096 | 0.05 | 0.027 |
+| AUPR, single cells, / control SD | 0.17 | 0.125 | 0.08 | 0.023 |
+
+- At SNR 0.015 one cell carries ~73% of a bulk's count, in controls too (0.69), so it comes from the baseline noise. The knocked-down gene ranks ~63rd of 150 in its own column on bulks, near the top on single cells.
+- It's a tail, not a few outliers: dropping the top 2 cells only partly recovers.
+- Sum-then-log (bulks) is an arithmetic mean, dominated by the tail; log-then-average (single cells) is geometric-mean-like and robust to it. But sum-then-log is what rescues dropout. The same choice that helps one noise type hurts the other.
+- **Decided:** z-score is presented on both bulks and single cells from now on.
+- New pseudobulk designs that handle both are out of scope for this paper (existing methods only, and they risk being tailored to this simulator).
+
+**The ridge path: one knob from least squares to z-score.** Notation: Y genes × samples, P[j, s] = −1 if sample s has j knocked down, A Y = −P, A[i, k] = effect of k on i.
+1. Least squares: Â = −P Yᵀ(YYᵀ)⁻¹ (lsco). Ridge: Â = −P Yᵀ(YYᵀ + λI)⁻¹.
+2. With Y = X + E (noise variance σ²), YYᵀ ≈ XXᵀ + nσ²I and P Yᵀ ≈ P Xᵀ in expectation. Noise is ridge regression on the clean data with λ = nσ². Only for noise in the predictors (errors-in-variables); noise in the response doesn't enter the Gram matrix.
+3. As λ → ∞, Â ∝ −P Yᵀ. Entry (j, i) is the mean difference of gene i under knockdown of j, i.e. evidence that j regulates i, stored where A has "i regulates j". So the limit is the total effects G = A⁻¹, transposed. On z-scored Y it is the z-score method.
+4. So lsco (λ = 0) → Gᵀ (λ = ∞). Lsco.T's limit is the mean difference in the right orientation. Z-score sits at maximum shrinkage: maximal bias (indirect edges), minimal variance.
+- **Many vs few samples.** The expected noise is a stabilising ridge; its fluctuation is what inversion amplifies. Marchenko–Pastur: noise eigenvalues spread over σ²(1 ± √(g/n))². Single cells (g/n ≈ 0.003): 0.90–1.11, a near-uniform ridge, so lsco degrades gracefully towards Gᵀ. 2 bulks (g/n = 0.5): 0.09–2.9, lumpy, so weak directions blow up and all predictions get scrambled.
+- **Bulking and ridge strength.** Relative to the signal, the accidental ridge is ~σ²/(b·signal²) for bulks of b cells: it weakens linearly in b.
+- **Explains:** lsco.T winning on noisy single cells; lsco on single cells being bad (a good answer, transposed); bulking flipping it; lsco.T rising then falling with SNR (at high SNR the ridge vanishes and lsco.T is just A transposed); z-score's robustness; BiGSM helping only in the transition zone (and in its own orientation, strong shrinkage would pull it to the wrong orientation).
+- **Dispersion 70** reaches the same regime by another route: bulks of few counts have a low effective SNR, and 2 bulks means few samples, so least squares falls and z-score survives.
+- **LASSO's strong-penalty end is marginal screening.** The first variables on the LASSO/LARS path are those with the largest |Xᵀy|. A very sparse LASSO keeps the top few marginal effects: the L1 counterpart of the infinite-ridge limit.
+- Ridge and truncated SVD are both spectral filters inside the inverse (weights sᵢ/(sᵢ² + λ), or 1/sᵢ for the top k and 0 beyond), so the estimate stays in gene space.
+
+**Open, added today.**
+- **LSCO declines at very high SNR.** AUPR gain 0.744 ± 0.031 (SE) at SNR 1, then 0.686, 0.641, 0.638, 0.603 ± 0.035 at 2, 5, 10, 100; BiGSM similarly. AUROC keeps rising slightly (0.966 → 0.974), so it's the top of the ranking that loses precision. Not a network-size effect (n_TPs ~220–250, no trend). Hypothesis: with the accidental ridge gone, least squares fits the model misspecification (counts and log1p aren't the linear model) exactly. Test: lsco with a small explicit ridge on the existing high-SNR preprocessed data.
+- **Size of LSCO.T's peak shift.** Old single-cell peak at SNR ~1, bulk peak now at ~0.07: the direction fits the 1/b ridge scaling, but the shift (~10–15×) is smaller than b ≈ 90 suggests. Prediction to test: lsco.T on single cells in parameter_cross peaks near SNR 1 again.
+- Fix the LASSO density to count off-diagonal edges only.
+- Recalibrate data_cases: soften the intermediate cases so they don't all collapse to "only z-score works", while keeping the SNR × dropout × bulking interaction.
+- Add single cells to parameter_cross (grid lists, filters so only z-score-type and transposed methods run on them).
+
+**Ideas for future methods (not this paper).**
+- Perturbation-aware random forests (GENIE3-like): leave out the target's own knockdown cells, add perturbation indicators. Low variance like marginal statistics; won't filter indirect edges. Haven't found an existing one.
+- Early-LARS-path scoring on purpose. TIGRESS (Haury et al., 2012) already does LARS with stability selection for GRNs, so check it as an existing method first.
+- A z-score that picks bulks or single cells automatically from a ground-truth-free heavy-tail statistic (the largest-cell share). The same statistic can tell which regime real data is in.
+- Pseudobulk designs robust to both dropout and heavy tails (trimmed or winsorised sums, log of smaller bulks).
