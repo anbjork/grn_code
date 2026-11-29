@@ -54,12 +54,14 @@ from grn_code.preferred_preprocessing import is_transposed_least_squares
 df = df[~df['method'].map(is_transposed_least_squares)]
 
 # One preprocessing per method, see grn_code/preferred_preprocessing.py.
-# Bulks only in this run, so no single-cell duplicates.
+# The marginal methods also appear on single cells, labelled as such.
 from grn_code.preferred_preprocessing import pick_preferred
-df = pick_preferred(df, single_cell_duplicates = ()).drop(columns = 'variant')
+df = pick_preferred(df)
 for before, after in method_label_translations.items():
     if before in methods:
         df.loc[df['method'] == before, 'method'] = after
+df['method'] = df['method'] + df['variant']
+df = df.drop(columns = 'variant')
 
 
 from pathlib import Path

@@ -61,18 +61,30 @@ def configure():
     #         'shuffle': [False],
     #         'compute differences': [False, True],
     #         }
-    # As in data_cases, but bulks only for now (single cells come later).
     # Each method's preferred combination is picked in plotting, see
-    # grn_code/preferred_preprocessing.py.
-    preprocessing_options = {
-            'cell normalised': [False],
-            'bulk normalised': ['median'],
-            'transform 1': ['log1p'],
-            'transform 2': ['none', 'zscores'],
-            'pseudo_bulk': [2],
-            'shuffle': [False],
-            'compute differences': [False, True],
-            }
+    # grn_code/preferred_preprocessing.py. Bulks with every option; single
+    # cells only with z-scores and no control differences, which is what the
+    # marginal methods (z-score, mean difference, correlation) use there.
+    preprocessing_options = [
+            {
+                'cell normalised': [False],
+                'bulk normalised': ['median'],
+                'transform 1': ['log1p'],
+                'transform 2': ['none', 'zscores'],
+                'pseudo_bulk': [2],
+                'shuffle': [False],
+                'compute differences': [False, True],
+                },
+            {
+                'cell normalised': [False],
+                'bulk normalised': ['median'],
+                'transform 1': ['log1p'],
+                'transform 2': ['zscores'],
+                'pseudo_bulk': [False],
+                'shuffle': [False],
+                'compute differences': [False],
+                },
+            ]
 
 
 
@@ -111,8 +123,9 @@ def configure():
             # Last: inference runs one method at a time over all datasets,
             # so the rest is done if this one has to be interrupted.
             # Only its preferred preprocessing (see preferred_preprocessing.py).
-            # bigsm_T's preferred one is single cells, not run here.
+            # bigsm_T comes with it, but isn't benchmarked.
             (functions.bigsm_inference, {
+                'pseudo_bulk': [2],
                 'transform 2': ['none'],
                 'compute differences': [True],
                 }),
