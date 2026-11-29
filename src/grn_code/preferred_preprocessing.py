@@ -1,7 +1,7 @@
 '''
 Preferred preprocessing per method, for plots that show one result per
 method. The choice is fixed from the snr_transpose experiments
-(analyses/snr_transpose/findings.md), not picked from the results being
+(findings.md), not picked from the results being
 plotted.
 
 - Least squares methods in their own orientation (lsco, bigsm, lasso):
@@ -34,7 +34,7 @@ def is_transposed(method):
 
 def is_transposed_least_squares(method):
     '''lsco.T, bigsm_T, lasso ..._T_...: explained by noise acting as a ridge
-    (analyses/snr_transpose/findings.md), not benchmarked. Still computed,
+    (findings.md), not benchmarked. Still computed,
     since they cost nothing extra; plots leave them out. Not genie3.T, whose
     transpose is GENIE3's own orientation.'''
     return (method in ('lsco.T', 'bigsm_T')

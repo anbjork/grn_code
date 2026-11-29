@@ -136,7 +136,7 @@ def configure():
     #         'shuffle': [False],
     #         'compute differences': [False, True],
     #         }
-    # From analyses/snr_transpose/findings.md: read-weighted bulks (no cell
+    # From findings.md: read-weighted bulks (no cell
     # normalisation), bulk normalisation to the median
     # depth. Each method's preferred combination is picked in plotting, see
     # grn_code/preferred_preprocessing.py.
