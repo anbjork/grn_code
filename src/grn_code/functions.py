@@ -311,17 +311,14 @@ def scanpy_preprocess(dataset, option, **kwargs):
     # print(kwargs['index'])
     # print(dataset['meta']['dataset_parameters']['data_case'])
     # print(adata.shape)
-    # Remove cells with too few genes detected
-
-    nz = (Y > 0)
-    genes_per_cell = np.sum(nz, axis = 1)
-    genes_cutoff = np.quantile(genes_per_cell, 0.1)
-
-    cell_counts = np.sum(Y, axis = 1)
-    counts_cutoff = np.quantile(cell_counts, 0.1)
-
-    sc.pp.filter_cells(adata, min_genes = genes_cutoff)
-    sc.pp.filter_cells(adata, min_counts = counts_cutoff)
+    # No cell QC cutoffs. Quantile cutoffs on genes detected and total
+    # counts (10th percentile over the dataset) were here, mimicking real
+    # data QC. They removed cells by perturbation effect: knocking down a
+    # highly expressed gene lowers the cell's total counts, so most of that
+    # perturbation's cells fell under the cutoff (93% of one perturbation
+    # in a data_cases dataset). The simulator makes no empty droplets or
+    # dead cells for QC to remove. Empty cells are removed after HVG
+    # selection below, and flat genes later in preprocessing.
 
     sc.pp.highly_variable_genes(adata, n_top_genes=100, flavor='seurat_v3')
     # Commented out for performance when not actually looked at
