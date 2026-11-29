@@ -234,3 +234,41 @@ The pipeline crossed every option for every method. So bulk-only options (contro
 - Early-LARS-path scoring on purpose. TIGRESS (Haury et al., 2012) already does LARS with stability selection for GRNs, so check it as an existing method first.
 - A z-score that picks bulks or single cells automatically from a ground-truth-free heavy-tail statistic (the largest-cell share). The same statistic can tell which regime real data is in.
 - Pseudobulk designs robust to both dropout and heavy tails (trimmed or winsorised sums, log of smaller bulks).
+
+### 2026-11-29 (later): ridge checks, LASSO fix, single cells in parameter_cross
+
+**LSCO's decline at high SNR is partly a missing ridge.** Read-only check on parameter_cross: lsco with an explicit ridge, λ = c × mean eigenvalue of YYᵀ, 2 bulks, log-fold changes. Mean AUPR gain (SE ~0.02–0.03):
+
+| SNR | c = 0 (lsco) | 0.001 | **0.01** | 0.1 | 1 |
+|---|---|---|---|---|---|
+| 0.5 | 0.694 | 0.701 | 0.721 | 0.589 | 0.104 |
+| 1 | 0.744 | 0.749 | 0.763 | 0.596 | 0.101 |
+| 10 | 0.638 | 0.652 | 0.695 | 0.569 | 0.114 |
+| 100 | 0.603 | 0.623 | 0.675 | 0.566 | 0.106 |
+
+- A small ridge (c = 0.01) helps everywhere and most at high SNR (+0.07 at SNR 100), so the SNR 1 → 100 drop shrinks from 0.14 to 0.09. Consistent with the hypothesis, but it explains only about 40% of the decline. The rest is still open.
+- c ≈ 0.01 is best at every SNR, which fits BiGSM's small edge over LSCO.
+
+**The ridge path, measured.** Same data, lsco.T (the right orientation at the marginal end):
+
+| SNR | c = 0 | 0.1 | 1 | **10** | 100 | 1000 | ∞ (−P Yᵀ) | mean_difference (pipeline) |
+|---|---|---|---|---|---|---|---|---|
+| 0.5 | 0.017 | 0.128 | 0.509 | **0.612** | 0.506 | 0.451 | 0.443 | 0.453 |
+| 1 | 0.011 | 0.143 | 0.514 | **0.559** | 0.421 | 0.367 | 0.360 | 0.372 |
+| 10 | 0.010 | 0.123 | 0.449 | **0.534** | 0.453 | 0.418 | 0.412 | 0.423 |
+| 100 | 0.009 | 0.105 | 0.430 | **0.513** | 0.433 | 0.400 | 0.390 | 0.404 |
+
+- **Confirms the theory:** as λ → ∞, lsco.T converges to the pipeline's mean difference (within ~0.01), and lsco falls to ~0.1, the transposed-marginal pattern.
+- **New:** lsco.T at a large but finite ridge (c ≈ 10) beats pure mean difference by 0.11–0.17. Expanding (G + λI)⁻¹ ≈ (I − G/λ)/λ, a large finite ridge is the marginal estimate plus a first-order correction for indirect effects. At high SNR plain lsco with a small ridge is still best (0.76 vs 0.56). Whether a large-ridge estimator beats z-score at low SNR is untested. That's a method idea, not for this paper.
+
+**Other changes today (branch `benchmark_improvements`, genesnake branch `offdiagonal_lasso_density`).**
+- **genesnake:** `lasso_density` counts only off-diagonal edges; a full network is n − 1 edges per gene. Tested at target 3 on one parameter_cross dataset: 3.00 off-diagonal edges per gene, and 93 of 100 diagonal entries nonzero (no longer counted).
+- **Renamed** `read normalised` → `bulk normalised`, no fallback. Outputs from before carry the old key.
+- **Plots:** transposed least squares (lsco.T, bigsm_T, transposed LASSO) are left out; still computed.
+- **parameter_cross:** a second grid adds single cells (z-scores, no control differences) for the marginal methods; BiGSM stays on its bulk combination. 5 combinations. Line graphs show single-cell variants.
+- **Line-graph error bars are ±1 SD** (`grouped.std()` in `performance_line_graphs.py`), so they show spread between networks, not uncertainty of the mean.
+
+**Open, added.**
+- The remaining ~60% of LSCO's high-SNR decline.
+- **Memory for the next parameter_cross run.** simulations.pkl is 28 GB. With two grids, preprocessing holds the scanpy-processed data plus one full copy (an estimated ~40 GB peak, 64 GB available), and the single-cell datasets add ~20 GB to preprocessed_data.pkl, which each inference step loads.
+- **External methods in this clone:** DeepSEM, BiGSM, PSGRN (in-tree), regdiffusion, dspin and R `inspre` are available. GENIE3 is missing here (it's in the original clone, not in setup.sh). `preferred()` treats `genie3.T` as transposed (single cells); revisit before running GENIE3.
