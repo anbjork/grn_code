@@ -12,7 +12,7 @@ plotted.
 - Everything else (mean_difference, zscore_*, correlation, ...): 2 bulks with
   z-scores, controls kept.
 
-The current key 'read normalised' (bulk normalisation) is not stratified on:
+The key 'bulk normalised' is not stratified on:
 runs are expected to use one value.
 '''
 import pandas as pd

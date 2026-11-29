@@ -46,8 +46,8 @@ def configure():
 
     preprocessing_options = {
             'cell normalised': [False, 1e3],
-            # 'read normalised': [False, True],
-            'read normalised': [False],
+            # 'bulk normalised': [False, True],
+            'bulk normalised': [False],
             'transform 1': ['none', 'log1p'],
             'transform 2': ['none', 'zscores'],
             # 'pseudo_bulk': [False, 1, 2, 3, 5, 10],
@@ -57,7 +57,7 @@ def configure():
             }
     # preprocessing_options = {
     #         'cell normalised': [True],
-    #         'read normalised': [False],
+    #         'bulk normalised': [False],
     #         'transform 1': ['log1p'],
     #         'transform 2': ['zscores'],
     #         'pseudo_bulk': [False],

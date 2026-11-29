@@ -52,8 +52,8 @@ def configure():
 
     # preprocessing_options = {
     #         'cell normalised': [False, True],
-    #         # 'read normalised': [False, True],
-    #         'read normalised': [False],
+    #         # 'bulk normalised': [False, True],
+    #         'bulk normalised': [False],
     #         'transform 1': ['none', 'log1p'],
     #         'transform 2': ['none', 'zscores'],
     #         # 'pseudo_bulk': [False, 1, 2, 3, 5, 10],
@@ -66,7 +66,7 @@ def configure():
     # grn_code/preferred_preprocessing.py.
     preprocessing_options = {
             'cell normalised': [False],
-            'read normalised': ['median'],
+            'bulk normalised': ['median'],
             'transform 1': ['log1p'],
             'transform 2': ['none', 'zscores'],
             'pseudo_bulk': [2],

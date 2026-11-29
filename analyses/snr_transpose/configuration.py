@@ -84,7 +84,7 @@ def configure():
             'cell normalised': [False, 'median'],
             # Rescales each (pseudo)bulk to this total after bin_bulk.
             # 'median': the median bulk total, i.e. the data's own depth.
-            'read normalised': ['median'],
+            'bulk normalised': ['median'],
             'transform 1': ['log1p'],
             'transform 2': ['none', 'centred', 'scaled', 'zscores'],
             # Pseudobulks per perturbation: with 180 cells, 2, 5 give

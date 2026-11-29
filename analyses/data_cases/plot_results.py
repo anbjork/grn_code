@@ -14,7 +14,7 @@ METRICS = [
 DROPOUT_COL = '0_fraction__before_filtering__all'
 VARS_TO_STRATIFY = [
     'cell normalised',
-    # 'read normalised',
+    # 'bulk normalised',
     'transform 1',
     'transform 2',
     'pseudo_bulk',

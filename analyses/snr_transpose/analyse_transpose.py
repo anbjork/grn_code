@@ -35,7 +35,7 @@ METHODS = ['lsco', 'lsco.T', R_METHOD]
 LABELS = {'lsco': 'lsco', 'lsco.T': 'lsco.T', R_METHOD: 'R (mean difference)'}
 # Categorical slots 1-3, fixed order
 COLORS = {'lsco': '#2a78d6', 'lsco.T': '#eb6834', R_METHOD: '#1baf7a'}
-PREPROCESSING = ['cell normalised', 'read normalised', 'transform 2', 'pseudo_bulk',
+PREPROCESSING = ['cell normalised', 'bulk normalised', 'transform 2', 'pseudo_bulk',
         'control']
 METRICS = ['AUROC', 'AUPR gain']
 
@@ -104,7 +104,7 @@ def build_table(simulated_dir):
                 'data_case': meta['dataset_parameters']['data_case'],
                 'replicate': meta['dataset_parameters']['replicate'],
                 'cell normalised': str(meta['cell normalised']),
-                'read normalised': str(meta['read normalised']),
+                'bulk normalised': str(meta['bulk normalised']),
                 'transform 2': meta['transform 2'],
                 'pseudo_bulk': str(meta['pseudo_bulk']),
                 'control': str(meta.get('control_delta', False)),
@@ -139,7 +139,7 @@ def _panel(ax, df, columns, labels, colors):
 def plot(table, out_dir):
     """One figure per dispersion, normalisation and transform 2 setting, one column per pseudobulk level."""
     out_dir.mkdir(parents = True, exist_ok = True)
-    for (disp, cn, rn, t2, ctl), dft in table.groupby(['dispersion', 'cell normalised', 'read normalised', 'transform 2', 'control']):
+    for (disp, cn, rn, t2, ctl), dft in table.groupby(['dispersion', 'cell normalised', 'bulk normalised', 'transform 2', 'control']):
         pbs = sorted(dft['pseudo_bulk'].unique(), key = _pb_order)
         fig, axes = plt.subplots(
                 3, len(pbs), figsize = (3.2 * len(pbs), 9.6),
@@ -166,7 +166,7 @@ def plot(table, out_dir):
         axes[2, 0].set_ylabel('Spearman |network| vs |R|,\nwithin target columns')
         axes[0, 0].legend(frameon = False, fontsize = 8)
         axes[2, 0].legend(frameon = False, fontsize = 8)
-        fig.suptitle(f'dispersion {disp:g} | cell normalised: {cn} | read normalised: {rn} | transform 2: {t2}', fontsize = 12)
+        fig.suptitle(f'dispersion {disp:g} | cell normalised: {cn} | bulk normalised: {rn} | transform 2: {t2}', fontsize = 12)
         fig.tight_layout()
         fig.savefig(out_dir / f'snr_transpose__dispersion_{disp:g}__cn_{cn}__rn_{rn}__{t2}__control_{ctl}.png', dpi = 200)
         plt.close(fig)

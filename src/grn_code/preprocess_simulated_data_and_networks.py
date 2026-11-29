@@ -48,7 +48,7 @@ OPTION_KEYS = (
         'shuffle',
         'cell normalised',
         'pseudo_bulk',
-        'read normalised',
+        'bulk normalised',
         'transform 1',
         'transform 2',
         'compute differences',
@@ -250,12 +250,12 @@ def apply_option_steps(datasets, preprocessing_options):
 
 
 
-    function_kwargs = {'meta_data_label': 'read normalised'}
+    function_kwargs = {'meta_data_label': 'bulk normalised'}
     anton_util.log_timestamp(f'{function_kwargs = }')
     datasets = update_datasets(
             datasets = datasets,
             update_function = functions.normalise,
-            function_options = preprocessing_options['read normalised'],
+            function_options = preprocessing_options['bulk normalised'],
             function_kwargs = function_kwargs,
             )
 

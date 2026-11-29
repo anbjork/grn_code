@@ -121,8 +121,8 @@ def configure():
 
     # preprocessing_options = {
     #         'cell normalised': [False, True],
-    #         # 'read normalised': [False, True],
-    #         'read normalised': [False],
+    #         # 'bulk normalised': [False, True],
+    #         'bulk normalised': [False],
     #         'transform 1': ['none', 'log1p'],
     #         'transform 2': ['none', 'zscores'],
     #         # 'pseudo_bulk': [False, 1, 2, 3, 5, 10],
@@ -131,12 +131,12 @@ def configure():
     #         'compute differences': [False, True],
     #         }
     # From analyses/snr_transpose/findings.md: read-weighted bulks (no cell
-    # normalisation), bulk normalisation ('read normalised') to the median
+    # normalisation), bulk normalisation to the median
     # depth. Each method's preferred combination is picked in plotting, see
     # grn_code/preferred_preprocessing.py.
     preprocessing_options = {
             'cell normalised': [False],
-            'read normalised': ['median'],
+            'bulk normalised': ['median'],
             'transform 1': ['log1p'],
             'transform 2': ['none', 'zscores'],
             'pseudo_bulk': [False, 2],
