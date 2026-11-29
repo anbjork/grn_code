@@ -16,11 +16,13 @@ def configure():
 
 
     data_cases = {
+            # SNR 1: the top of the plateau for least squares on bulks
+            # (snr_transpose runs 2 and 8). Was 0.5, on the steep part.
             'easy': {
                 'negbin_prob': negbin_prob,
                 'dispersion': 0.1,
                 'cell_count': cell_count,
-                'snr': 0.5,
+                'snr': 1,
                 },
             # 'less easy': {
             #     'negbin_prob': negbin_prob,
@@ -68,7 +70,7 @@ def configure():
                 'negbin_prob': negbin_prob,
                 'dispersion': 70,
                 'cell_count': cell_count,
-                'snr': 0.5,
+                'snr': 1,
                 },
             'hard': {
                 'negbin_prob': negbin_prob,
@@ -128,16 +130,18 @@ def configure():
     #         'shuffle': [False],
     #         'compute differences': [False, True],
     #         }
+    # From analyses/snr_transpose/findings.md: read-weighted bulks (no cell
+    # normalisation), bulk normalisation ('read normalised') to the median
+    # depth. Each method's preferred combination is picked in plotting, see
+    # grn_code/preferred_preprocessing.py.
     preprocessing_options = {
-            'cell normalised': [1e3],
-            'read normalised': [False],
+            'cell normalised': [False],
+            'read normalised': ['median'],
             'transform 1': ['log1p'],
             'transform 2': ['none', 'zscores'],
-            # 'transform 2': ['zscores'],
-            'pseudo_bulk': [False],
+            'pseudo_bulk': [False, 2],
             'shuffle': [False],
-            # 'compute differences': [False, True],
-            'compute differences': [False],
+            'compute differences': [False, True],
             }
 
 
@@ -168,11 +172,13 @@ def configure():
             # functions.lsco_T_without_controls,
             # functions.inspre_inference,
             # functions.inspre_inference_hdf5,
-            functions.psgrn_inference,
-            functions.regdiffusion_inference,
+            # Slow single-cell methods, off for the first look with the
+            # new preprocessing
+            # functions.psgrn_inference,
+            # functions.regdiffusion_inference,
             # functions.deepsem_inference,
             # functions.dspin_inference,
-            functions.dspin_inference_wrapper,
+            # functions.dspin_inference_wrapper,
             functions.bigsm_inference,
             *lassos,
             # functions.genie3_inference,
