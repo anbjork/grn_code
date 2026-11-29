@@ -45,7 +45,7 @@ def configure():
 
 
     preprocessing_options = {
-            'cell normalised': [False, True],
+            'cell normalised': [False, 1e3],
             # 'read normalised': [False, True],
             'read normalised': [False],
             'transform 1': ['none', 'log1p'],

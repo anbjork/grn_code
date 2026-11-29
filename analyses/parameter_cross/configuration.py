@@ -61,7 +61,7 @@ def configure():
     #         'compute differences': [False, True],
     #         }
     preprocessing_options = {
-            'cell normalised': [True],
+            'cell normalised': [1e3],
             'read normalised': [False],
             'transform 1': ['log1p'],
             'transform 2': ['zscores'],

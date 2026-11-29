@@ -38,24 +38,41 @@ def shuffle_y(dataset, shuffle_bool, **kwargs):
 
 
 
-def normalise(dataset, do_or_not: bool, **kwargs):
+def normalise(dataset, target_total: float | str | bool, **kwargs):
+    '''
+    Scale each row to the total target_total: a number (e.g. 1e3), or
+    'median' for the median row total of the dataset, which keeps the data
+    at its own depth (as scanpy's normalize_total does by default). False
+    skips.
+    The total sets the weight of the pseudocount in a later log1p: too low
+    and it distorts log-fold changes, too high and zeros become outliers.
+    '''
     import numpy as np
 
     Y = dataset['Y']
     meta_data_label = kwargs['meta_data_label']
 
-    if not do_or_not:
-        out = update_dataset_default(dataset, Y, meta_data_label, do_or_not)
+    if target_total is False:
+        out = update_dataset_default(dataset, Y, meta_data_label, target_total)
         return out
+    if target_total is True:
+        raise ValueError(
+                f'{meta_data_label}: give the target total as a number '
+                '(e.g. 1e3), not True')
 
     # # Some diagnostics ran on some genespider simulated data
     # print(np.median(np.sum(np.array(dataset['Y']), axis = 1)))
     # # Somewhere around e3, so picking e3 as the normalisation target
 
+    label = target_total  # 'median' stays 'median' in the meta data
     array = np.array(Y)
     cell_sums = np.sum(array, axis = 1)
+    if target_total == 'median':
+        target_total = np.median(cell_sums)
+    elif isinstance(target_total, str):
+        raise ValueError(f'{meta_data_label}: unknown target {target_total!r}')
     Y = pd.DataFrame(
-        data = 1e3 * array / cell_sums[:, np.newaxis],
+        data = target_total * array / cell_sums[:, np.newaxis],
         index = Y.index,
         columns = Y.columns,
         )
@@ -63,7 +80,7 @@ def normalise(dataset, do_or_not: bool, **kwargs):
     # # Check that it worked
     # print(Y.sum(axis = 1))
 
-    out = update_dataset_default(dataset, Y, meta_data_label, do_or_not)
+    out = update_dataset_default(dataset, Y, meta_data_label, label)
     return out
 
 
