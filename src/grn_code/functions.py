@@ -188,113 +188,45 @@ def benchmark_method_against_reference(
 
 
 
-def chunk_array(arr, n_chunks):
-    # Separated this mostly to avoid index ception, since the arrays
-    # I'll be chunking here are arrays of indices
-    import math
-    # n_chunks = math.floor(len(arr) / chunk_size)
-    chunk_size = math.floor(len(arr) / n_chunks)
-    chunk_indices = chunk_size * np.array(range(n_chunks))
-    chunks = []
-    for ii in chunk_indices:
-        chunk = arr[ii : ii + chunk_size]
-        chunks.append(chunk)
-    # Redo the last chunk to include the remainder.
-    # A chunk that is slightly bigger at the end should be much
-    # better than a small remainder chunk, for the statistical properties
-    # of the pseudo bulks. Size difference should be small too
-    chunks.pop()
-    chunks.append(arr[chunk_indices[-1] : ])
-    return chunks
-
-
-
-def bin_bulk(
-        dataset,
-        n_pseudo_bulks = 5,
-        verbose = False,
-        terse = False,
-        **kwargs,
-        ):
-    # Based on initial testing, pseudo bulking is a
-    # significant part of the runtime for the lsco method
-
+def bin_bulk(dataset, n_pseudo_bulks, **kwargs):
+    '''
+    Sum the cells of each group (perturbation or control) into
+    n_pseudo_bulks pseudobulks, split as evenly as possible (sizes differ by
+    at most one cell). A group with fewer cells than n_pseudo_bulks gets one
+    bulk per cell, so few cells degrade towards single cells. No minimum bin
+    size: limit testing needs the method to behave the same at every cell
+    count. Cells are assigned to bulks at random (no seed), so unlabelled
+    structure in the data order, such as the simulator's clusters, can't
+    line up with bulks. Labelled with the requested number; 'pseudo_bulk
+    min cells' records the smallest bulk.
+    '''
     import pandas as pd
-    import math
 
     # Needed to comply with calling interface, that allows non modifications
-    if n_pseudo_bulks == False:
+    if n_pseudo_bulks is False:
+        dataset['meta']['pseudo_bulk min cells'] = 1
         out = update_dataset_default(dataset, dataset['Y'], 'pseudo_bulk', False)
         return out
+    if isinstance(n_pseudo_bulks, bool) or n_pseudo_bulks < 1:
+        raise ValueError(f'pseudo_bulk: invalid number {n_pseudo_bulks!r}')
 
+    rng = np.random.default_rng()
     mat = dataset['Y']
+    values = mat.to_numpy()
+    bulks = []
+    bulk_index = []
+    min_cells = np.inf
+    for group in np.unique(mat.index):
+        iis = rng.permutation(np.nonzero(mat.index == group)[0])
+        n_bulks = min(n_pseudo_bulks, len(iis))
+        for chunk in np.array_split(iis, n_bulks):
+            bulks.append(values[chunk, :].sum(axis = 0))
+            bulk_index.append(group)
+            min_cells = min(min_cells, len(chunk))
+    dataset['meta']['pseudo_bulk min cells'] = int(min_cells)
 
-    smallest_intended_bin = 5
-    n_requested_pseudo_bulks = n_pseudo_bulks
-
-    max_complaints = 3
-    complaints_count = 0
-    complain = True
-    if terse:
-        complain = False
-
-    mat_bulk = []
-    mat_indices = []
-
-    groups = np.unique(mat.index)
-    for group in groups:
-        iis = np.nonzero(mat.index == group)[0]
-        n_cells = iis.shape[0]
-        if (
-                complaints_count >= max_complaints and
-                not verbose and
-                # This needed to avoid repeatedly entering here and priting
-                # that it'll stop complaining
-                complain
-                ):
-            print()
-            print(f'Reached warning count limit of {max_complaints}, so will stop warning. To print all warnings, call with verbose = True')
-            print()
-            complain = False
-
-        n_pseudo_bulks = math.floor(n_cells / smallest_intended_bin)
-        if n_pseudo_bulks > n_requested_pseudo_bulks:
-            n_pseudo_bulks = n_requested_pseudo_bulks
-        elif n_pseudo_bulks < n_requested_pseudo_bulks:
-            complaints_count = complaints_count + 1
-            if terse:
-                print('some pseudo bulks have few cells')
-                terse = False
-            if complain:
-                print()
-                print(f'smallest intended bin size is {smallest_intended_bin}')
-                print(f'cells in group is {n_cells}')
-                print(f'not enough cells for {n_requested_pseudo_bulks} pseudo bulks')
-            if n_pseudo_bulks == 0:
-                n_pseudo_bulks = 1
-                if complain:
-                    print(f'not enough cells for even 1 pseudo bulk of intended size')
-            if complain:
-                print(f'using {n_pseudo_bulks} pseudo bulks instead')
-                print('remaining cells go with the last pseudo bulk')
-
-        # This code structure is a left over from an earlier version,
-        # where this functions handled both Y and P matrices.
-        # Now it only needs to deal with the Y matrix, since P is extracted
-        # from Y at a later stage of pre processing.
-        # If this function keeps just dealing with one matrix at a time,
-        # I could rewrite this function to just chunk the matrix directly.
-        # But for now, I have a function that chunks an array (of indices),
-        # so I'll keep using that for now. It does the thing
-        indices_chunks = chunk_array(iis, n_pseudo_bulks)
-        for iiis in indices_chunks:
-            mat_indices.append(group)
-            mat_bulk.append(mat.iloc[iiis, :].sum(axis = 0))
-
-    pseudo_bulk_df = pd.DataFrame(mat_bulk)
-    pseudo_bulk_df.columns = mat.columns
-    pseudo_bulk_df.index = mat_indices
-
+    pseudo_bulk_df = pd.DataFrame(
+            np.vstack(bulks), index = bulk_index, columns = mat.columns)
     out = update_dataset_default(
             dataset, pseudo_bulk_df, 'pseudo_bulk', n_pseudo_bulks)
     return out

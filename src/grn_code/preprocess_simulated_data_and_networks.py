@@ -245,7 +245,6 @@ def apply_option_steps(datasets, preprocessing_options):
             datasets = datasets,
             update_function = functions.bin_bulk,
             function_options = preprocessing_options['pseudo_bulk'],
-            function_kwargs = {'terse' : True},
             )
 
 
