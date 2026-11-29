@@ -8,8 +8,6 @@ from local_imports import output_path
 
 drop_methods = [
         'mean_difference_controls_only',
-        'bigsm',
-        'lsco',
         'perfect_inference_all_genes',
         'perfect_inference_filtered_genes',
         'zscore_ab',
@@ -18,9 +16,11 @@ drop_methods = [
 verbose_dspin_label = 'dspin__use_perturbation_matrix_True__perturbation_knockdown_value_-0.9__use_prior_h_True'
 method_label_translations = {
     verbose_dspin_label: 'D-SPIN',
-    'lsco.T': 'LSCO',
+    'lsco': 'LSCO',
+    'lsco.T': 'LSCO.T',
     'zscore_dream3': 'Zscore',
-    'bigsm_T': 'BiGSM',
+    'bigsm': 'BiGSM',
+    'bigsm_T': 'BiGSM.T',
     'correlation': 'Correlation',
     'deepsem': 'DeepSEM',
     'lasso_density_T_density_0.3': 'LASSO, density 0.3',
@@ -49,6 +49,11 @@ methods = set(df['method'])
 for method in drop_methods:
     if method in methods:
         df = df[df['method'] != method]
+
+# One preprocessing per method, see grn_code/preferred_preprocessing.py.
+# Bulks only in this run, so no single-cell duplicates.
+from grn_code.preferred_preprocessing import pick_preferred
+df = pick_preferred(df, single_cell_duplicates = ()).drop(columns = 'variant')
 for before, after in method_label_translations.items():
     if before in methods:
         df.loc[df['method'] == before, 'method'] = after
