@@ -17,6 +17,12 @@ def block_print(s):
 def prepare_chunk(chunk, chunk_dir):
 
     import uuid
+    import secrets
+    # A fresh seed per job from OS entropy, recorded in the job
+    # specification. Matlab's rng('shuffle') seeds from the clock, so workers
+    # launched together got the same seed and identical datasets.
+    for job in chunk:
+        job['rng_seed'] = secrets.randbits(32)
     chunk_file = chunk_dir / str(uuid.uuid4())
     with open(chunk_file, 'w') as f:
         json.dump(chunk, f)

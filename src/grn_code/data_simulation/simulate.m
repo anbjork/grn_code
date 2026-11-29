@@ -2,10 +2,10 @@ function simulate(input_file)
 
 maxNumCompThreads(1);
 
-% Matlab is bananas and has a default seed set at startup :facepalm:
-% Btw, R does too, and that fact makes my brain hurt. Why, why?
-% Such a broken world..
-rng("shuffle")
+% Matlab has a fixed default seed at startup, and rng("shuffle") seeds from
+% the clock, so workers launched together got the same seed. Each job
+% instead carries a seed drawn from OS entropy in Python (prepare_chunk),
+% set per job below.
 
 % Load full JSON dictionary from the provided input file
 fid = fopen(input_file, 'r');
@@ -19,6 +19,8 @@ job_specifications = jsondecode(raw);
 for i = 1:numel(job_specifications)
 
     job_specification = job_specifications(i);
+
+    rng(job_specification.rng_seed, 'twister');
 
     param_tag = job_specification.parameter_tag;
     fprintf('Matlab, simulating: %s\n', param_tag);

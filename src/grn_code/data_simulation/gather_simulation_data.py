@@ -69,6 +69,8 @@ def main(output_path, simulation_specifications):
                     **specification['python_global_parameters_for_matlab'],
                     **specification['parameters'],
                     'simulation_retries': specification['simulation_retries'],
+                    # None for jobs finished in an earlier, interrupted call
+                    'rng_seed': specification.get('rng_seed'),
                     'simulation_succeeded': specification['simulation_succeeded'],
                     }
                 }
