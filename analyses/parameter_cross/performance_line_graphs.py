@@ -23,9 +23,9 @@ method_label_translations = {
     'bigsm_T': 'BiGSM.T',
     'correlation': 'Correlation',
     'deepsem': 'DeepSEM',
-    'lasso_density_T_density_0.3': 'LASSO, density 0.3',
-    'lasso_density_T_density_1': 'LASSO, density 1',
-    'lasso_density_T_density_10': 'LASSO, density 10',
+    'lasso_density_0.3': 'LASSO, density 0.3',
+    'lasso_density_1': 'LASSO, density 1',
+    'lasso_density_10': 'LASSO, density 10',
     'mean_difference': 'Mean Difference',
     'psgrn': 'PSGRN',
     'random': 'Random',
@@ -49,6 +49,9 @@ methods = set(df['method'])
 for method in drop_methods:
     if method in methods:
         df = df[df['method'] != method]
+# Transposed least squares variants: computed, but not benchmarked
+from grn_code.preferred_preprocessing import is_transposed_least_squares
+df = df[~df['method'].map(is_transposed_least_squares)]
 
 # One preprocessing per method, see grn_code/preferred_preprocessing.py.
 # Bulks only in this run, so no single-cell duplicates.

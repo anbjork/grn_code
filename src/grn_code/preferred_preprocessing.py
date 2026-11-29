@@ -32,6 +32,15 @@ def is_transposed(method):
             or '_T_' in method)
 
 
+def is_transposed_least_squares(method):
+    '''lsco.T, bigsm_T, lasso ..._T_...: explained by noise acting as a ridge
+    (analyses/snr_transpose/findings.md), not benchmarked. Still computed,
+    since they cost nothing extra; plots leave them out. Not genie3.T, whose
+    transpose is GENIE3's own orientation.'''
+    return (method in ('lsco.T', 'bigsm_T')
+            or method.startswith('lasso_density_T_'))
+
+
 def is_least_squares(method):
     return method in ('lsco', 'bigsm') or method.startswith('lasso_density_')
 

@@ -116,6 +116,11 @@ def plot_metrics(output_path, major_col, minor_col):
     if pretty:
         for method in drop_methods:
             df_raw = df_raw.loc[df_raw['method'] != method, :]
+        # Transposed least squares variants: computed, but not benchmarked
+        from grn_code.preferred_preprocessing import (
+                is_transposed_least_squares)
+        df_raw = df_raw.loc[
+                ~df_raw['method'].map(is_transposed_least_squares), :]
 
     # Picked on raw method names, before translation
     from grn_code.preferred_preprocessing import pick_preferred
