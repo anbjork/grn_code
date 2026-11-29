@@ -1,0 +1,22 @@
+import anton_util
+
+from local_imports import output_path
+
+config_name = 'configuration.pkl'
+p = output_path / config_name
+from configuration import configure
+config, config_for_serialization = configure()
+output_path.mkdir(exist_ok=True, parents=True)
+anton_util.pickle_object(config_for_serialization, p)
+
+from grn_code.pipeline_code import run_pipeline
+run_pipeline(
+        config = config,
+        output_base_path = output_path,
+        )
+
+import analyse_transpose
+analyse_transpose.main()
+
+from data_cases_plotting import plot_metrics
+plot_metrics(output_path, major_col='metric', minor_col='data_case')
