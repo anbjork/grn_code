@@ -283,3 +283,35 @@ The pipeline crossed every option for every method. So bulk-only options (contro
 - The remaining ~60% of LSCO's high-SNR decline.
 - **Memory for the next parameter_cross run.** simulations.pkl is 28 GB. With two grids, preprocessing holds the scanpy-processed data plus one full copy (an estimated ~40 GB peak, 64 GB available), and the single-cell datasets add ~20 GB to preprocessed_data.pkl, which each inference step loads.
 - **External methods in this clone:** DeepSEM, BiGSM, PSGRN (in-tree), regdiffusion, dspin and R `inspre` are available. GENIE3 is missing here (it's in the original clone, not in setup.sh). `preferred()` treats `genie3.T` as transposed (single cells); revisit before running GENIE3.
+
+### 2026-11-30: objectives, identifiability and the complex methods (theory, untested)
+
+**The argument: the objective doesn't identify the target.** Most GRN methods train on a proxy (how well a model reconstructs or explains expression) while the target is the network. "Unsupervised" alone isn't the problem: self-supervised models learn plenty without labels. The problem is when the proxy doesn't determine the target.
+- Linear least squares: under its own model the proxy and the target coincide. If A Y = −P holds and the perturbations cover all genes, minimising the fit identifies A.
+- Flexible models: many internal structures fit the expression equally well, and the network is read off one of them. More flexibility enlarges that set, so the network that comes out depends on initialisation, architecture and inductive biases more than on the data.
+- No signal for model selection: flexible models have many choices (architecture, regularisation, early stopping, learning rate). Supervised learning tunes them against a held-out loss that is the target; here there is none, so choices are made blind or tuned against benchmark gold standards, which quietly overfits to the benchmark.
+- Analogue in another field: Locatello et al. (ICML 2019), unsupervised disentanglement is impossible without inductive biases, and unsupervised model selection is unreliable.
+- Perturbation response prediction (the supervised sister problem) has an objective that is the target, so flexibility can be used and checked on held-out perturbations.
+- Possible paper sentence: "When the training objective does not identify the network, as with reconstruction objectives on observational expression, added model flexibility enlarges the set of equally well-fitting solutions rather than improving the estimate. Without supervision there is also no held-out signal against which to select among them."
+
+**Observational vs interventional data (causal-discovery theory).**
+- From observational data, the direct-link skeleton is recoverable in principle: conditional dependence (partial correlation, graphical models, regressing each gene on all others) separates direct from indirect links, which plain correlation can't.
+- Edge direction mostly isn't. It is identifiable only under extra assumptions: non-Gaussian noise (LiNGAM), specific nonlinear noise models (additive noise models), or partial orientation through v-structures (PC-type algorithms, assuming no cycles and no hidden confounders). Single-cell data violates most of these: feedback loops, hidden cell-state confounders, dropout and technical noise.
+- A fair question to ask of any method that outputs a directed GRN from observational data: which identifiability assumption makes the direction of its edges identifiable?
+- Interventions change this: a knockdown cuts the perturbed gene off from its regulators, which is what makes direction recoverable. A method has to model the intervention to use it.
+- GENIE3 doesn't use perturbations explicitly, yet isn't at random, while correlation on single cells is. Hypothesis: a tree can isolate the subset of cells where the target is knocked down (a local, nonlinear split), while a correlation across all cells dilutes that subpopulation. A case where nonlinearity helps by reading interventions the method was never told about. Same mechanism as its transposed orientation.
+
+**DeepSEM and RegDiffusion: objectives vs target.** Architectures from memory; check against the papers before writing up.
+- DeepSEM (Shu et al., 2021): a variational autoencoder around a linear structural equation model, X = (I − Wᵀ)⁻¹ Z, with neural-network layers around it; the network is read off W. Objective: the evidence lower bound (reconstruct expression, latent close to a Gaussian prior) plus an L1 penalty on W.
+  - The objective only sees the distribution of X. For a linear SEM with Gaussian noise, many W give the same distribution; W isn't forced to be acyclic, so even more qualify. L1 picks the sparsest, which needn't be the true one and can have edges reversed.
+  - The neural-network layers can absorb structure that would otherwise go through W, leaving W even less determined.
+  - It doesn't take P, so knocked-down cells are treated as ordinary variation: interventional and observational data mixed into one distribution the SEM wasn't written for.
+- RegDiffusion (Zhu & Slonim): a diffusion model. Expression is gradually noised and a denoiser, with the adjacency matrix inside it, learns to predict the added noise. Objective: denoising error plus regularisation on the adjacency.
+  - A denoiser effectively learns the gradient of the log density, so again only the distribution of X is seen, and many adjacency matrices give equally good denoisers.
+  - At best it reads conditional dependence ("which genes help predict this gene"), which is symmetric: an undirected structure at most, with arbitrary direction.
+  - On single cells that dependence is swamped by cell-level noise (the single-cell correlation baseline is at random), so near-random performance is what the argument predicts.
+
+**Possible next steps: two cheap tests of the argument.**
+1. Seed stability: train DeepSEM and RegDiffusion several times with different random seeds and compare the learned networks. Similar final losses with little overlap in the top edges would show directly that the objective doesn't pin the network down.
+2. Direction test: score each method's network as given and transposed. If direction isn't identified, AUPR(A) ≈ AUPR(Aᵀ). Least squares at high SNR should show a clear asymmetry for contrast.
+- Both turn "we think the model is misspecified" into a measured property of the objective: neutral and technical rather than a verdict on the authors. Pairs with the co-author's RegDiffusion rerun (low absolute performance, masked by ratio-to-random metrics) as a partial positive control for our integration.
