@@ -21,3 +21,4 @@ pip install -e .
 
 git clone git@github.com:HantaoShu/DeepSEM.git
 
+git clone git@github.com:vahuynh/GENIE3.git
