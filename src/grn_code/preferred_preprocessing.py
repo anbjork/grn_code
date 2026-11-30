@@ -9,6 +9,9 @@ plotted.
   subtracted). This is the space the models are built for.
 - Transposed variants (lsco.T, bigsm_T, lasso ..._T_...): single cells with
   z-scores, where they do best.
+- Single-cell methods (psgrn, regdiffusion): single cells with z-scores, as
+  in the earlier parameter_cross runs. In the earlier data cases, z-scores
+  made no difference to PSGRN, and RegDiffusion was near random either way.
 - Everything else (mean_difference, zscore_*, correlation, ...): 2 bulks with
   z-scores, controls kept.
 
@@ -25,6 +28,8 @@ SINGLE_CELLS = 'False'
 SINGLE_CELL_DUPLICATES = ('mean_difference', 'zscore_dream3', 'zscore_ab',
         'correlation')
 SINGLE_CELL_SUFFIX = ', single cells'
+
+SINGLE_CELL_METHODS = ('psgrn', 'regdiffusion')
 
 
 def is_transposed(method):
@@ -51,6 +56,8 @@ def preferred(method):
         return SINGLE_CELLS, 'zscores', 'False'
     if is_least_squares(method):
         return BULKS, 'none', 'True'
+    if method in SINGLE_CELL_METHODS:
+        return SINGLE_CELLS, 'zscores', 'False'
     if method.startswith('dspin'):
         return SINGLE_CELLS, 'none', 'False'
     return BULKS, 'zscores', 'False'
