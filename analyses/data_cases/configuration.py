@@ -5,9 +5,6 @@ cell_count = 180
 
 
 
-from collections.abc import Callable
-from typing import Any
-InferenceMethod = Callable[[Any], dict[str, Any]]
 
 
 
@@ -164,30 +161,42 @@ def configure():
     densities  = [0.3, 1, 10]
     lassos = [lasso_factory(density) for density in densities]
 
-    inference_functions: list[InferenceMethod] = [
+    # Least squares methods only on their preferred preprocessing, single-cell
+    # methods on theirs (see preferred_preprocessing.py). Order by expected
+    # runtime, slowest last; results are saved after each method. Left out:
+    # GENIE3 (days), DeepSEM (runs on another computer).
+    least_squares_filter = {
+            'pseudo_bulk': [2],
+            'transform 2': ['none'],
+            'compute differences': [True],
+            }
+    single_cell_filter = {
+            'pseudo_bulk': [False],
+            'transform 2': ['zscores'],
+            'compute differences': [False],
+            }
+    dspin_filter = {
+            'pseudo_bulk': [False],
+            'transform 2': ['none'],
+            'compute differences': [False],
+            }
+
+    inference_functions: list = [
             functions.fast_methods_inference,
             functions.random_inference,
             functions.correlation_inference,
             # This one has a different signature, which is handled in the pipeline.
             # It cheats by taking the reference networks as input
-            # That's why pyright gets confused about it's signature,
-            # and is ignored
-            functions.perfect_inference,  # pyright: ignore
-            # functions.zscore_max_variants,
-            # functions.zscore_without_controls,
-            # functions.lsco_T_without_controls,
-            # functions.inspre_inference,
-            # functions.inspre_inference_hdf5,
-            # Slow single-cell methods, off for the first look with the
-            # new preprocessing
-            # functions.psgrn_inference,
-            # functions.regdiffusion_inference,
-            # functions.deepsem_inference,
-            # functions.dspin_inference,
-            # functions.dspin_inference_wrapper,
-            functions.bigsm_inference,
-            *lassos,
-            # functions.genie3_inference,
+            functions.perfect_inference,
+            # ~10 min
+            (functions.bigsm_inference, least_squares_filter),
+            # ~10 min each
+            *[(lasso, least_squares_filter) for lasso in lassos],
+            # ~30 min each
+            (functions.regdiffusion_inference, single_cell_filter),
+            (functions.psgrn_inference, single_cell_filter),
+            # ~4-6 h
+            (functions.dspin_inference_wrapper, dspin_filter),
             ]
 
 

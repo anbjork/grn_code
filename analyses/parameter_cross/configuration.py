@@ -98,37 +98,42 @@ def configure():
                     *args, **kwargs, target_density=density
                     )
         return f
-    densities = [1, 0.3]
+    densities = [1, 0.3, 10]
     lassos = [lasso_factory(density) for density in densities]
 
+    # Least squares methods only on their preferred preprocessing (see
+    # preferred_preprocessing.py). 2 bulks are ~8x faster than single cells
+    # for BiGSM and LASSO, which makes LASSO affordable here.
+    least_squares_filter = {
+            'pseudo_bulk': [2],
+            'transform 2': ['none'],
+            'compute differences': [True],
+            }
+    # Single-cell methods on single cells with z-scores, as in the earlier
+    # parameter_cross runs.
+    single_cell_filter = {
+            'pseudo_bulk': [False],
+            'transform 2': ['zscores'],
+            'compute differences': [False],
+            }
+
+    # Inference runs one method at a time over all datasets and saves after
+    # each, so the order is by expected runtime (from the 2026-11-28 logs
+    # and earlier runs), slowest last. Left out: GENIE3 (days), DeepSEM (runs
+    # on another computer), D-SPIN (no z-score-free single cells here).
     inference_functions = [
             functions.fast_methods_inference,
             functions.random_inference,
             functions.correlation_inference,
             functions.perfect_inference,
-            # functions.zscore_max_variants,
-            # functions.zscore_without_controls,
-            # functions.lsco_T_without_controls,
-            # functions.inspre_inference,
-            # functions.inspre_inference_hdf5,
-            # Slow methods off for the first look with the new
-            # preprocessing. Lasso is too slow for this many datasets.
-            # functions.psgrn_inference,
-            # functions.deepsem_inference,
-            # functions.regdiffusion_inference,
-            # functions.dspin_inference,
-            # functions.dspin_inference_wrapper,
-            # *lassos,
-            # functions.genie3_inference,
-            # Last: inference runs one method at a time over all datasets,
-            # so the rest is done if this one has to be interrupted.
-            # Only its preferred preprocessing (see preferred_preprocessing.py).
-            # bigsm_T comes with it, but isn't benchmarked.
-            (functions.bigsm_inference, {
-                'pseudo_bulk': [2],
-                'transform 2': ['none'],
-                'compute differences': [True],
-                }),
+            # ~2 h. bigsm_T comes with it, but isn't benchmarked.
+            (functions.bigsm_inference, least_squares_filter),
+            # ~1.6 h each, density 10 a bit slower
+            *[(lasso, least_squares_filter) for lasso in lassos],
+            # ~6 h
+            (functions.regdiffusion_inference, single_cell_filter),
+            # ~7 h
+            (functions.psgrn_inference, single_cell_filter),
             ]
 
 
