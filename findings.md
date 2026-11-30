@@ -315,3 +315,21 @@ The pipeline crossed every option for every method. So bulk-only options (contro
 1. Seed stability: train DeepSEM and RegDiffusion several times with different random seeds and compare the learned networks. Similar final losses with little overlap in the top edges would show directly that the objective doesn't pin the network down.
 2. Direction test: score each method's network as given and transposed. If direction isn't identified, AUPR(A) ≈ AUPR(Aᵀ). Least squares at high SNR should show a clear asymmetry for contrast.
 - Both turn "we think the model is misspecified" into a measured property of the objective: neutral and technical rather than a verdict on the authors. Pairs with the co-author's RegDiffusion rerun (low absolute performance, masked by ratio-to-random metrics) as a partial positive control for our integration.
+
+### 2026-11-30 (later): prediction vs inference (theory; side project)
+
+**The tragedy in one line.** The case for networks is that an interpretable causal model should predict outside the training distribution (new perturbations, combinations). GRN inference then never checks that prediction.
+
+**Prediction vs inference is an old distinction.** Breiman, "Statistical Modeling: The Two Cultures" (2001): the data-modelling culture interprets parameters of a model assumed true, rarely checking fit; the Rashomon effect (many equally good models with different parameters) is the same non-identifiability. Shmueli, "To Explain or to Predict?" (2010): different tasks, different requirements.
+- Interpreting parameters in classical linear modelling needs checked fit on the response, diagnosed collinearity, reported uncertainty, and the understanding that the model is an approximation. GRN inference typically skips all of these, and compares parameters to "ground truth" networks. Hence "reference networks": the linear network lives in the model, not in the cell.
+- The field started from a prediction problem (how does the cell respond to perturbations?) and lost the response variable that would have kept the inference honest. Perturbation response prediction on held-out perturbations is the classical check.
+- Why anything works despite the collinearity: interventions break it. A knockdown moves one gene independently of the others, like a randomised design; observational expression gives a hopelessly ill-conditioned regression.
+- Why any GRN method works without supervision: its assumptions. Marginal effects and least squares assume structure that matches perturbation data. Deep learning's inductive biases are generic for gene data; a network component inside a flexible model can be bypassed by the flexible part.
+
+**Inference breaks first, then prediction.** In linear regression, along singular directions vᵢ (singular values sᵢ) of the design:
+- coefficient variance ~ σ²/sᵢ², exploding along collinear directions;
+- prediction variance at x ~ Σᵢ (x·vᵢ)² σ²/sᵢ². For x from the training distribution (x·vᵢ)² ~ sᵢ², so it stays ~σ²p/n whatever the collinearity; for x in poorly sampled directions it inherits the instability.
+- Order of failure as complexity outgrows the data: (1) parameter inference, (2) prediction outside the training distribution (new interventions), (3) prediction within it. Benign overfitting (Bartlett et al., 2020) is the extreme case of (3) surviving.
+- GRN inference asks for the most fragile level and evaluates it against an unobservable target. Held-out perturbation prediction tests level 2, where a correct causal network should beat a black box.
+
+**Side project: the three-level test with least squares.** On parameter_cross data across SNR, fit lsco and measure (a) prediction of held-out cells of seen perturbations, (b) prediction of held-out perturbations (via G = −A⁻¹), (c) network recovery (AUPR gain). Expectation: (c) breaks first as SNR falls, then (b), then (a). Would show the three levels directly, and that in-sample fit says nothing about the network.
