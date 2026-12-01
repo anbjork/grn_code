@@ -19,7 +19,8 @@ Framing: this is a benchmark of existing methods. pbls = lsco plus pseudobulk pr
 - **Pseudobulking flips it.** With 1 bulk per perturbation (run 1), lsco reaches AUROC ~0.9 and lsco.T ~0.55. Single cells give the reverse.
 - **Errors-in-variables.** The bias shrinks only with less noise per sample, not with more cells. SNR and cells per bulk trade off, and the crossover moves as the theory predicts.
 - **1 bulk is a conditioning limit.** 1 bulk plus ridge (c ≈ 1e-4 × mean eigenvalue) ≈ plain 2 bulks: 0.61 vs 0.63 (`ridge_vs_bulks.py`).
-- **Indirect edges (claim dropped, 2026-12-01).** About 3/4 of R's false positives are indirect, against ~12% among all non-edges. But pbls on 2–5 bulks has the same share (~0.63); it only makes fewer errors overall, so indirect false positives halve in count, not in share. Doesn't show that inversion removes indirect edges specifically. Old run 2 data, three methods only (`indirect_edges.py`).
+- **Indirect edges.** About 3/4 of R's false positives are indirect. pbls on 2–5 bulks halves indirect false positives (`indirect_edges.py`).
+  - **Dropped (2026-12-01).** The halving is in count, not share: pbls's false positives are just as indirect (~0.63 vs ~0.62 for R; ~12% among all non-edges). pbls makes fewer errors overall, so this doesn't show that inversion removes indirect edges specifically. Old run 2 data, three methods only.
 - **High dropout (dispersion 10).** R wins. In run 5, the best pbls reached 0.40 (AUROC 0.88) against R's 0.47 (AUROC 0.95).
 
 ## 2. Normalisation and pseudocounts
