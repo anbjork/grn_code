@@ -102,7 +102,7 @@ def configure():
     lassos = [lasso_factory(density) for density in densities]
 
     # Least squares methods only on their preferred preprocessing (see
-    # preferred_preprocessing.py). 2 bulks are ~8x faster than single cells
+    # preferred_preprocessing.py). 2 bulks are much faster than single cells
     # for BiGSM and LASSO, which makes LASSO affordable here.
     least_squares_filter = {
             'pseudo_bulk': [2],
@@ -119,20 +119,17 @@ def configure():
 
     # Inference runs one method at a time over all datasets and saves after
     # each, so the order is by expected runtime (from the 2026-11-28 logs
-    # and earlier runs), slowest last. Left out: GENIE3 (days), DeepSEM (runs
+    # and earlier runs), slowest last. Left out: GENIE3 (slow), DeepSEM (runs
     # on another computer), D-SPIN (no z-score-free single cells here).
     inference_functions = [
             functions.fast_methods_inference,
             functions.random_inference,
             functions.correlation_inference,
             functions.perfect_inference,
-            # ~2 h. bigsm_T comes with it, but isn't benchmarked.
+            # bigsm_T comes with it, but isn't benchmarked.
             (functions.bigsm_inference, least_squares_filter),
-            # ~1.6 h each, density 10 a bit slower
             *[(lasso, least_squares_filter) for lasso in lassos],
-            # ~6 h
             (functions.regdiffusion_inference, single_cell_filter),
-            # ~7 h
             (functions.psgrn_inference, single_cell_filter),
             ]
 

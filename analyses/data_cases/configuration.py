@@ -133,10 +133,6 @@ def configure():
     #         'shuffle': [False],
     #         'compute differences': [False, True],
     #         }
-    # From findings.md: read-weighted bulks (no cell
-    # normalisation), bulk normalisation to the median
-    # depth. Each method's preferred combination is picked in plotting, see
-    # grn_code/preferred_preprocessing.py.
     preprocessing_options = {
             'cell normalised': [False],
             'bulk normalised': ['median'],
@@ -161,10 +157,6 @@ def configure():
     densities  = [0.3, 1, 10]
     lassos = [lasso_factory(density) for density in densities]
 
-    # Least squares methods only on their preferred preprocessing, single-cell
-    # methods on theirs (see preferred_preprocessing.py). Order by expected
-    # runtime, slowest last; results are saved after each method. Left out:
-    # DeepSEM (runs on another computer).
     least_squares_filter = {
             'pseudo_bulk': [2],
             'transform 2': ['none'],
@@ -175,8 +167,6 @@ def configure():
             'transform 2': ['zscores'],
             'compute differences': [False],
             }
-    # Trees ignore per-gene shifts and scaling, so z-scores would only
-    # repeat the same networks. Controls kept and dropped differ in samples.
     genie3_filter = {
             'transform 2': ['none'],
             }
@@ -193,16 +183,11 @@ def configure():
             # This one has a different signature, which is handled in the pipeline.
             # It cheats by taking the reference networks as input
             functions.perfect_inference,
-            # ~10 min
             (functions.bigsm_inference, least_squares_filter),
-            # ~10 min each
             *[(lasso, least_squares_filter) for lasso in lassos],
-            # ~30 min each
             (functions.regdiffusion_inference, single_cell_filter),
             (functions.psgrn_inference, single_cell_filter),
-            # ~4-6 h
             (functions.dspin_inference_wrapper, dspin_filter),
-            # Bulks ~40 s on 16 threads, single cells many hours; run niced
             (functions.genie3_inference, genie3_filter),
             ]
 
