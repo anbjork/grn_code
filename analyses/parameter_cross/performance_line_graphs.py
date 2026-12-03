@@ -91,7 +91,7 @@ x_transforms = {
         }
 x_vars = sorted(controlled_vars | set(dependent_vars.keys()))
 
-def plot(y_var, x_var, x_transform, dependent_var):
+def plot(y_var, x_var, x_transform, dependent_var, error_bars = True):
 
     dfs = df[df['controlled_var'] == x_var]
 
@@ -118,7 +118,10 @@ def plot(y_var, x_var, x_transform, dependent_var):
     methods = set(dfs['method'])
     if np.nan in methods: methods.remove(np.nan)
     methods = sorted(methods)
-    colors = plt.get_cmap('tab20').colors  # pyright: ignore
+    # tab20 comes in dark/light pairs of one hue; take the dark ones first
+    # so neighbouring methods get distinct hues
+    tab20 = plt.get_cmap('tab20').colors  # pyright: ignore
+    colors = tab20[0::2] + tab20[1::2]
     for i, method in enumerate(methods):
         df_method = dfs[dfs['method'] == method]
         df_method = df_method.sort_values(by=x_disp)
@@ -126,7 +129,10 @@ def plot(y_var, x_var, x_transform, dependent_var):
             grouped = df_method.groupby(x_disp)[y_var]
             means = grouped.mean()
             sds = grouped.std()
-            ax.errorbar(means.index, means, yerr=sds, label=method, capsize=3, color=colors[i % len(colors)])
+            if error_bars:
+                ax.errorbar(means.index, means, yerr=sds, label=method, capsize=3, color=colors[i % len(colors)])
+            else:
+                ax.plot(means.index, means, marker='o', markersize=3, label=method, color=colors[i % len(colors)])
         else:
             x = np.array(df_method[x_disp])
             smooth = np.array(df_method[y_var].rolling(window=15, center=True).mean())
@@ -138,6 +144,8 @@ def plot(y_var, x_var, x_transform, dependent_var):
     plt.tight_layout()
 
     out_base = f'{output_dir}/{y_var}_against_{x_disp}'
+    if not error_bars:
+        out_base = f'{out_base}__no_error_bars'
     fig.savefig(f'{out_base}.png')
     if x_var in xlims.keys() and x_transform is None:
         lim_tuples = xlims[x_var]
@@ -163,6 +171,7 @@ def plot_wrapper_handle_dependent(y_var, x_var, x_transform):
             dropouts_against_dispersion(dependent_var)
     else:
         plot(y_var, x_var, x_transform, None)
+        plot(y_var, x_var, x_transform, None, error_bars = False)
 
 for y_var in y_vars:
 # for y_var in ['AUROC']:
