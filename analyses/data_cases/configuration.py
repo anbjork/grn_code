@@ -164,7 +164,7 @@ def configure():
     # Least squares methods only on their preferred preprocessing, single-cell
     # methods on theirs (see preferred_preprocessing.py). Order by expected
     # runtime, slowest last; results are saved after each method. Left out:
-    # GENIE3 (days), DeepSEM (runs on another computer).
+    # DeepSEM (runs on another computer).
     least_squares_filter = {
             'pseudo_bulk': [2],
             'transform 2': ['none'],
@@ -174,6 +174,11 @@ def configure():
             'pseudo_bulk': [False],
             'transform 2': ['zscores'],
             'compute differences': [False],
+            }
+    # Trees ignore per-gene shifts and scaling, so z-scores would only
+    # repeat the same networks. Controls kept and dropped differ in samples.
+    genie3_filter = {
+            'transform 2': ['none'],
             }
     dspin_filter = {
             'pseudo_bulk': [False],
@@ -197,6 +202,8 @@ def configure():
             (functions.psgrn_inference, single_cell_filter),
             # ~4-6 h
             (functions.dspin_inference_wrapper, dspin_filter),
+            # Bulks ~40 s on 16 threads, single cells many hours; run niced
+            (functions.genie3_inference, genie3_filter),
             ]
 
 
