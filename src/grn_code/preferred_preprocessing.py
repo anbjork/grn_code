@@ -9,6 +9,10 @@ plotted.
   subtracted). This is the space the models are built for.
 - Transposed variants (lsco.T, bigsm_T, lasso ..._T_...): single cells with
   z-scores, where they do best.
+- GENIE3 (genie3.T, whose transpose is just GENIE3's own orientation): 2
+  bulks without z-scores, controls kept, and again on single cells. Trees
+  ignore per-gene shifts and scaling, so z-scores would change nothing.
+  Provisional until its results are in.
 - Single-cell methods (psgrn, regdiffusion): single cells with z-scores, as
   in the earlier parameter_cross runs. In the earlier data cases, z-scores
   made no difference to PSGRN, and RegDiffusion was near random either way.
@@ -26,7 +30,7 @@ SINGLE_CELLS = 'False'
 
 # Methods also shown on single cells, to compare with their bulk version
 SINGLE_CELL_DUPLICATES = ('mean_difference', 'zscore_dream3', 'zscore_ab',
-        'correlation')
+        'correlation', 'genie3.T')
 SINGLE_CELL_SUFFIX = ', single cells'
 
 SINGLE_CELL_METHODS = ('psgrn', 'regdiffusion')
@@ -52,6 +56,8 @@ def is_least_squares(method):
 
 def preferred(method):
     '''(pseudo_bulk, transform 2, control_delta) as strings'''
+    if method == 'genie3.T':
+        return BULKS, 'none', 'False'
     if is_transposed(method):
         return SINGLE_CELLS, 'zscores', 'False'
     if is_least_squares(method):
