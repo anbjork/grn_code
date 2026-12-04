@@ -16,6 +16,9 @@ plotted.
 - Single-cell methods (psgrn, regdiffusion): single cells with z-scores, as
   in the earlier parameter_cross runs. In the earlier data cases, z-scores
   made no difference to PSGRN, and RegDiffusion was near random either way.
+- DeepSEM: single cells, no z-scores, controls kept. A single-cell method
+  that z-scores each gene internally, so ours would change nothing. Bulks
+  did better (findings.md, 2026-12-04), but its authors use single cells.
 - Everything else (mean_difference, zscore_*, correlation, ...): 2 bulks with
   z-scores, controls kept.
 
@@ -64,7 +67,7 @@ def preferred(method):
         return bulks, 'none', 'True'
     if method in single_cell_methods:
         return single_cells, 'zscores', 'False'
-    if method.startswith('dspin'):
+    if method.startswith('dspin') or method == 'deepsem':
         return single_cells, 'none', 'False'
     return bulks, 'zscores', 'False'
 
