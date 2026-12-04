@@ -31,8 +31,8 @@ import pandas as pd
 
 import anton_util
 
-METHODS = ['lsco', 'lsco.T', 'mean_difference']
-CLASSES = ['reversed', 'indirect', 'indirect 3+', 'shared parent', 'other']
+methods = ['lsco', 'lsco.T', 'mean_difference']
+classes = ['reversed', 'indirect', 'indirect 3+', 'shared parent', 'other']
 
 
 def classify(ref_full, genes):
@@ -73,7 +73,7 @@ def main(output_paths):
         label_cache = {}
         for inf in inferences:
             m = inf['meta']
-            if m['method'] not in METHODS:
+            if m['method'] not in methods:
                 continue
             dp = m['dataset_parameters']
             est = inf['estimated_network']
@@ -100,7 +100,7 @@ def main(output_paths):
                     'k': k,
                     'precision at k': 1 - len(fps) / max(k, 1),
                     }
-            for c in CLASSES:
+            for c in classes:
                 row[f'FP share {c}'] = (fps == c).mean() if len(fps) else np.nan
                 row[f'base share {c}'] = (non_edges == c).mean()
             rows.append(row)
@@ -113,8 +113,8 @@ def main(output_paths):
 
 if __name__ == '__main__':
     table = main(sys.argv[1:])
-    cols = ['precision at k'] + [f'FP share {c}' for c in CLASSES]
-    base = [f'base share {c}' for c in CLASSES]
+    cols = ['precision at k'] + [f'FP share {c}' for c in classes]
+    base = [f'base share {c}' for c in classes]
     sel = table[(table['snr'] >= 1) & (table['transform 2'] == 'none')
                 & table['pseudo_bulk'].isin(['False', '2'])]
     with pd.option_context('display.width', 200, 'display.max_columns', 20):

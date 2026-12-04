@@ -25,15 +25,15 @@ runs are expected to use one value.
 import pandas as pd
 
 
-BULKS = '2'
-SINGLE_CELLS = 'False'
+bulks = '2'
+single_cells = 'False'
 
 # Methods also shown on single cells, to compare with their bulk version
-SINGLE_CELL_DUPLICATES = ('mean_difference', 'zscore_dream3', 'zscore_ab',
+single_cell_duplicate_methods = ('mean_difference', 'zscore_dream3', 'zscore_ab',
         'correlation', 'genie3.T')
-SINGLE_CELL_SUFFIX = ', single cells'
+single_cell_suffix = ', single cells'
 
-SINGLE_CELL_METHODS = ('psgrn', 'regdiffusion')
+single_cell_methods = ('psgrn', 'regdiffusion')
 
 
 def is_transposed(method):
@@ -57,16 +57,16 @@ def is_least_squares(method):
 def preferred(method):
     '''(pseudo_bulk, transform 2, control_delta) as strings'''
     if method == 'genie3.T':
-        return BULKS, 'none', 'False'
+        return bulks, 'none', 'False'
     if is_transposed(method):
-        return SINGLE_CELLS, 'zscores', 'False'
+        return single_cells, 'zscores', 'False'
     if is_least_squares(method):
-        return BULKS, 'none', 'True'
-    if method in SINGLE_CELL_METHODS:
-        return SINGLE_CELLS, 'zscores', 'False'
+        return bulks, 'none', 'True'
+    if method in single_cell_methods:
+        return single_cells, 'zscores', 'False'
     if method.startswith('dspin'):
-        return SINGLE_CELLS, 'none', 'False'
-    return BULKS, 'zscores', 'False'
+        return single_cells, 'none', 'False'
+    return bulks, 'zscores', 'False'
 
 
 def _select(df, method, pseudo_bulk, transform_2, control_delta):
@@ -77,11 +77,11 @@ def _select(df, method, pseudo_bulk, transform_2, control_delta):
     return df.loc[mask, :]
 
 
-def pick_preferred(df, single_cell_duplicates = SINGLE_CELL_DUPLICATES):
+def pick_preferred(df, single_cell_duplicates = single_cell_duplicate_methods):
     '''
     Keep each method's preferred preprocessing. Methods in
     single_cell_duplicates also appear a second time on single cells (same
-    transform), with SINGLE_CELL_SUFFIX in the 'variant' column. Use raw
+    transform), with single_cell_suffix in the 'variant' column. Use raw
     method names, before any label translation.
 
     If a run lacks the preferred pseudobulk setting (e.g. bulks only), fall
@@ -92,7 +92,7 @@ def pick_preferred(df, single_cell_duplicates = SINGLE_CELL_DUPLICATES):
         pb, t2, cd = preferred(method)
         picked = _select(df, method, pb, t2, cd)
         if picked.empty:
-            other = BULKS if pb == SINGLE_CELLS else SINGLE_CELLS
+            other = bulks if pb == single_cells else single_cells
             picked = _select(df, method, other, t2, cd)
             if not picked.empty:
                 print(f'pick_preferred: {method}: no pseudo_bulk {pb}, '
@@ -102,8 +102,8 @@ def pick_preferred(df, single_cell_duplicates = SINGLE_CELL_DUPLICATES):
                     f'{(pb, t2, cd)} not in the data, left out')
             continue
         dfs.append(picked.assign(variant = ''))
-        if method in single_cell_duplicates and pb != SINGLE_CELLS:
-            sc = _select(df, method, SINGLE_CELLS, t2, cd)
+        if method in single_cell_duplicates and pb != single_cells:
+            sc = _select(df, method, single_cells, t2, cd)
             if not sc.empty:
-                dfs.append(sc.assign(variant = SINGLE_CELL_SUFFIX))
+                dfs.append(sc.assign(variant = single_cell_suffix))
     return pd.concat(dfs, axis = 0)

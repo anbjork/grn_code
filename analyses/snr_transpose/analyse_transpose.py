@@ -30,14 +30,14 @@ from scipy.stats import spearmanr
 
 import anton_util
 
-R_METHOD = 'mean_difference'
-METHODS = ['lsco', 'lsco.T', R_METHOD]
-LABELS = {'lsco': 'lsco', 'lsco.T': 'lsco.T', R_METHOD: 'R (mean difference)'}
+r_method = 'mean_difference'
+methods = ['lsco', 'lsco.T', r_method]
+labels = {'lsco': 'lsco', 'lsco.T': 'lsco.T', r_method: 'R (mean difference)'}
 # Categorical slots 1-3, fixed order
-COLORS = {'lsco': '#2a78d6', 'lsco.T': '#eb6834', R_METHOD: '#1baf7a'}
-PREPROCESSING = ['cell normalised', 'bulk normalised', 'transform 2', 'pseudo_bulk',
+colors = {'lsco': '#2a78d6', 'lsco.T': '#eb6834', r_method: '#1baf7a'}
+preprocessing = ['cell normalised', 'bulk normalised', 'transform 2', 'pseudo_bulk',
         'control']
-METRICS = ['AUROC', 'AUPR gain']
+metrics = ['AUROC', 'AUPR gain']
 
 
 def _pb_order(pb):
@@ -75,7 +75,7 @@ def build_table(simulated_dir):
     scores = {}
     for b in benchmarks:
         m = b['meta']
-        if m['method'] in METHODS:
+        if m['method'] in methods:
             scores[(m['dataset id'], m['method'])] = {
                     'AUROC': b['data']['AUROC'],
                     'AUPR gain': b['data']['AUPR'] - b['data']['ERMA'],
@@ -84,19 +84,19 @@ def build_table(simulated_dir):
     by_dataset = {}
     for inf in inferences:
         m = inf['meta']
-        if m['method'] in METHODS:
+        if m['method'] in methods:
             d = by_dataset.setdefault(m['dataset id'], {'meta': m})
             d[m['method']] = inf['estimated_network']
 
     rows = []
     for dataset_id, d in by_dataset.items():
-        if not all(k in d for k in METHODS):
+        if not all(k in d for k in methods):
             continue
         meta = d['meta']
-        R = d[R_METHOD]
+        R = d[r_method]
         genes = R.index
-        nets = {k: d[k].loc[genes, genes] for k in METHODS}
-        r = abs_offdiag(nets[R_METHOD])
+        nets = {k: d[k].loc[genes, genes] for k in methods}
+        r = abs_offdiag(nets[r_method])
         row = {
                 'dataset id': dataset_id,
                 'snr': meta['dataset_parameters']['snr'],
@@ -110,16 +110,16 @@ def build_table(simulated_dir):
                 'control': str(meta.get('control_delta', False)),
                 'rho lsco.T vs R': spearmanr(abs_offdiag(nets['lsco.T']), r)[0],
                 'rho lsco vs R': spearmanr(abs_offdiag(nets['lsco']), r)[0],
-                'col rho lsco.T vs R': within_column_rho(nets['lsco.T'], nets[R_METHOD]),
-                'col rho lsco vs R': within_column_rho(nets['lsco'], nets[R_METHOD]),
+                'col rho lsco.T vs R': within_column_rho(nets['lsco.T'], nets[r_method]),
+                'col rho lsco vs R': within_column_rho(nets['lsco'], nets[r_method]),
                 }
-        for k in METHODS:
+        for k in methods:
             sc = scores.get((dataset_id, k), {})
-            for metric in METRICS:
+            for metric in metrics:
                 row[f'{metric} {k}'] = sc.get(metric, np.nan)
         rows.append(row)
     return pd.DataFrame(rows).sort_values(
-            ['dispersion'] + PREPROCESSING + ['snr', 'replicate'])
+            ['dispersion'] + preprocessing + ['snr', 'replicate'])
 
 
 def _panel(ax, df, columns, labels, colors):
@@ -146,17 +146,17 @@ def plot(table, out_dir):
                 sharex = True, sharey = 'row', squeeze = False)
         for jj, pb in enumerate(pbs):
             df = dft[dft['pseudo_bulk'] == pb]
-            for ii, metric in enumerate(METRICS):
+            for ii, metric in enumerate(metrics):
                 _panel(axes[ii, jj], df,
-                       [f'{metric} {k}' for k in METHODS],
-                       [LABELS[k] for k in METHODS],
-                       [COLORS[k] for k in METHODS])
+                       [f'{metric} {k}' for k in methods],
+                       [labels[k] for k in methods],
+                       [colors[k] for k in methods])
             axes[0, jj].axhline(0.5, color = '#8a8980', lw = 1, ls = '--')
             axes[1, jj].axhline(0, color = '#8a8980', lw = 1, ls = '--')
             _panel(axes[2, jj], df,
                    ['col rho lsco.T vs R', 'col rho lsco vs R'],
                    ['lsco.T', 'lsco'],
-                   [COLORS['lsco.T'], COLORS['lsco']])
+                   [colors['lsco.T'], colors['lsco']])
             pb_label = ('single cells' if pb == 'False'
                         else f'{pb} pseudobulk(s) per perturbation')
             axes[0, jj].set_title(pb_label, fontsize = 10)
@@ -184,7 +184,7 @@ def main(output_path = None):
     plot(table, out_dir)
 
     summary = table.groupby(
-            ['dispersion'] + PREPROCESSING + ['snr']).mean(numeric_only = True)
+            ['dispersion'] + preprocessing + ['snr']).mean(numeric_only = True)
     summary = summary.drop(columns = ['replicate'])
     with pd.option_context('display.width', 200, 'display.max_columns', 20):
         print(summary.round(3))

@@ -44,7 +44,7 @@ def update_datasets(
 # make sense for some data, e.g. bulk-only options with single cells.
 
 # Option keys, in the order the steps run
-OPTION_KEYS = (
+option_keys = (
         'shuffle',
         'cell normalised',
         'pseudo_bulk',
@@ -55,11 +55,11 @@ OPTION_KEYS = (
         )
 
 # Meta data label each option writes, where it differs from the option key
-META_LABELS = {'compute differences': 'control_delta'}
+meta_labels = {'compute differences': 'control_delta'}
 
 
 def meta_label(option_key):
-    return META_LABELS.get(option_key, option_key)
+    return meta_labels.get(option_key, option_key)
 
 
 def as_grids(preprocessing_options):
@@ -77,8 +77,8 @@ def as_grids(preprocessing_options):
         raise ValueError('preprocessing_options: empty list of grids')
     for ii, grid in enumerate(grids):
         keys = set(grid)
-        missing = set(OPTION_KEYS) - keys
-        unknown = keys - set(OPTION_KEYS)
+        missing = set(option_keys) - keys
+        unknown = keys - set(option_keys)
         if missing or unknown:
             raise ValueError(
                     f'preprocessing grid {ii}: missing keys {sorted(missing)}, '
@@ -108,8 +108,8 @@ def expand_combinations(preprocessing_options):
     seen = {}
     duplicates = []
     for ii, grid in enumerate(grids):
-        for values in itertools.product(*(grid[k] for k in OPTION_KEYS)):
-            combination = dict(zip(OPTION_KEYS, values))
+        for values in itertools.product(*(grid[k] for k in option_keys)):
+            combination = dict(zip(option_keys, values))
             key = tuple(_strict(v) for v in values)
             if key in seen:
                 duplicates.append((seen[key], ii, combination))

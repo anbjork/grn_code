@@ -14,13 +14,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[2]
-TABLE = ROOT / 'outputs/snr_transpose/transpose_analysis/snr_transpose_table.csv'
-OUT = ROOT / 'outputs/snr_transpose/run8_figures'
+root = Path(__file__).resolve().parents[2]
+table = root / 'outputs/snr_transpose/transpose_analysis/snr_transpose_table.csv'
+out = root / 'outputs/snr_transpose/run8_figures'
 
 # Reference categorical palette, fixed order
-C = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#6250d6']
-GREY = '#52514e'
+colors = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#6250d6']
+grey = '#52514e'
 
 
 def panel_grid(title):
@@ -60,7 +60,7 @@ def finish(fig, axes, metric, snrs, dispersions, bulks, path):
                 ax.set_xlabel('SNR')
     if metric.startswith('AUPR gain'):
         for ax in axes.flat:
-            ax.axhline(0, color = GREY, lw = 0.8)
+            ax.axhline(0, color = grey, lw = 0.8)
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc = 'lower center', ncol = len(labels),
             frameon = False, fontsize = 9)
@@ -70,8 +70,8 @@ def finish(fig, axes, metric, snrs, dispersions, bulks, path):
 
 
 def main():
-    OUT.mkdir(parents = True, exist_ok = True)
-    t = pd.read_csv(TABLE)
+    out.mkdir(parents = True, exist_ok = True)
+    t = pd.read_csv(table)
     t['cell normalised'] = t['cell normalised'].astype(str)
     t['control'] = t['control'].astype(str)
     snrs = sorted(t['snr'].unique())
@@ -97,12 +97,12 @@ def main():
             for j, b in enumerate(bulks):
                 cell = (t['dispersion'] == d) & (t['pseudo_bulk'] == b)
                 for k, (label, mask) in enumerate(arms):
-                    draw(axes[i, j], t[cell & mask], f'{metric} lsco', C[k],
+                    draw(axes[i, j], t[cell & mask], f'{metric} lsco', colors[k],
                             label, snrs, (k - 1.5) * 0.06)
                 draw(axes[i, j], t[cell & sel()], f'{metric} mean_difference',
-                        GREY, 'R (mean_difference), raw log1p', snrs, 0.15, '--')
+                        grey, 'R (mean_difference), raw log1p', snrs, 0.15, '--')
         finish(fig, axes, metric, snrs, dispersions, bulks,
-                OUT / f'run8_origin_{short}.png')
+                out / f'run8_origin_{short}.png')
 
         # Transform 2 for lsco and R
         for method, name in [('lsco', 'pbls'), ('mean_difference', 'R')]:
@@ -113,10 +113,10 @@ def main():
                     cell = (t['dispersion'] == d) & (t['pseudo_bulk'] == b)
                     for k, t2 in enumerate(['none', 'centred', 'scaled', 'zscores']):
                         draw(axes[i, j], t[cell & sel(t2 = t2)],
-                                f'{metric} {method}', C[k], t2, snrs,
+                                f'{metric} {method}', colors[k], t2, snrs,
                                 (k - 1.5) * 0.06)
             finish(fig, axes, metric, snrs, dispersions, bulks,
-                    OUT / f'run8_transform_{method}_{short}.png')
+                    out / f'run8_transform_{method}_{short}.png')
 
         # Cell- vs read-weighted bulks
         fig, axes = panel_grid(
@@ -130,11 +130,11 @@ def main():
                     for cn, ls, lab in [('False', '-', 'read-weighted'),
                             ('median', ':', 'cell-weighted')]:
                         draw(axes[i, j], t[cell & sel(cn = cn)],
-                                f'{metric} {method}', C[k], f'{name}, {lab}',
+                                f'{metric} {method}', colors[k], f'{name}, {lab}',
                                 snrs, (k - 0.5) * 0.08, ls)
         finish(fig, axes, metric, snrs, dispersions, bulks,
-                OUT / f'run8_weighting_{short}.png')
-    print(f'Figures in {OUT}')
+                out / f'run8_weighting_{short}.png')
+    print(f'Figures in {out}')
 
 
 if __name__ == '__main__':

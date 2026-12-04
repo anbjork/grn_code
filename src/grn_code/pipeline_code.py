@@ -48,17 +48,17 @@ def check_dataset_filters(entries, preprocessing_options):
     least one preprocessing combination.
     '''
     from grn_code.preprocess_simulated_data_and_networks import (
-            OPTION_KEYS, expand_combinations)
+            option_keys, expand_combinations)
     combinations = expand_combinations(preprocessing_options)
     for f, dataset_filter in entries:
         if dataset_filter is None:
             continue
         name = f.__name__
         for key, allowed in dataset_filter.items():
-            if key not in OPTION_KEYS:
+            if key not in option_keys:
                 raise ValueError(
                         f'{name}: filter key {key!r} is not a preprocessing '
-                        f'option; options are {list(OPTION_KEYS)}')
+                        f'option; options are {list(option_keys)}')
             if not isinstance(allowed, list) or not allowed:
                 raise ValueError(
                         f'{name}: filter values for {key!r} must be a '

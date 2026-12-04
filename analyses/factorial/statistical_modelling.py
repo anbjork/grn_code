@@ -32,20 +32,20 @@ df = df[~df['method'].isin(excluded_methods)].copy()
 anton_util.log_timestamp(f'data loaded, shape: {df.shape}')
 print(f'Columns available: {list(df.columns)}')
 
-# OUTCOMES = ['AUPR ratio', 'AUPR', 'AUROC', 'top_k_accuracy']
-OUTCOMES = ['AUROC']
+# outcomes = ['AUPR ratio', 'AUPR', 'AUROC', 'top_k_accuracy']
+outcomes = ['AUROC']
 
-CATEGORICAL_PREDICTORS = {
+categorical_predictors = {
     'method':                    'random',
     'pseudo_bulk':               'False',
     'cell normalised':           'False',
     'transform 1':               'none',
     'transform 2':               'none',
 }
-# CONTINUOUS_PREDICTORS = ['snr', 'cell_count', 'n_genes_after_harmonisation', 'ERMA', '0_fraction__before_filtering__all']
+# continuous_predictors = ['snr', 'cell_count', 'n_genes_after_harmonisation', 'ERMA', '0_fraction__before_filtering__all']
 # excluding n_genes_after_harmonisation and ERMA because they have small effects on
 # inference performance.
-CONTINUOUS_PREDICTORS = ['snr', 'cell_count', '0_fraction__before_filtering__all']
+continuous_predictors = ['snr', 'cell_count', '0_fraction__before_filtering__all']
 
 # n_TPs removed: highly correlated with both n_genes_after_harmonisation (r~0.86) and ERMA (VIF ~80).
 # Structurally redundant — n_TPs counts edges in the reference network, ERMA is fully determined
@@ -54,10 +54,10 @@ CONTINUOUS_PREDICTORS = ['snr', 'cell_count', '0_fraction__before_filtering__all
 # Before removal, including all three caused sign flips on ERMA (positive in univariate screen,
 # negative in joint model), a classic symptom of multicollinearity.
 
-SIGNIFICANCE_THRESHOLD = 0.01
+significance_threshold = 0.01
 
 # Cast categorical predictors to string to avoid bool/int coercion issues
-for col in CATEGORICAL_PREDICTORS:
+for col in categorical_predictors:
     df[col] = df[col].astype(str)
 
 def print_distributions(cols, header):
@@ -67,19 +67,19 @@ def print_distributions(cols, header):
         print(f'  {col}: {lo:.3g}, {q25:.3g}, {med:.3g}, {q75:.3g}, {hi:.3g}')
 
 print('\nLevels of categorical predictors:')
-for col, ref_level in CATEGORICAL_PREDICTORS.items():
+for col, ref_level in categorical_predictors.items():
     levels = sorted(df[col].unique())
     print(f'  {col}: {levels}  (reference: {ref_level})')
 zero_fraction_cols = [c for c in df.columns if '0_fraction' in c]
 print_distributions(zero_fraction_cols, 'Zero fraction variable distributions')
 
-print_distributions(CONTINUOUS_PREDICTORS, 'Continuous predictor distributions')
+print_distributions(continuous_predictors, 'Continuous predictor distributions')
 
 # Scale continuous predictors by 2 standard deviations (mean ± 1 std).
 # Coefficients then represent the effect of going from mean-1sd to mean+1sd.
 df_model_base = df.copy()
 print('\nContinuous predictor scaling (mean, sd, mean-1sd, mean+1sd):')
-for col in CONTINUOUS_PREDICTORS:
+for col in continuous_predictors:
     mean = df[col].mean()
     sd = df[col].std()
     if sd == 0:
@@ -87,7 +87,7 @@ for col in CONTINUOUS_PREDICTORS:
     lo, hi = mean - sd, mean + sd
     print(f'  {col}: mean={mean:.3g}, sd={sd:.3g}, range=[{lo:.3g}, {hi:.3g}]')
     df_model_base[col] = (df[col] - mean) / (2 * sd)
-print(f'\nContinuous predictors (±1sd-scaled): {CONTINUOUS_PREDICTORS}')
+print(f'\nContinuous predictors (±1sd-scaled): {continuous_predictors}')
 
 def needs_quoting(name):
     return ' ' in name or name[0].isdigit()
@@ -111,20 +111,20 @@ def joint_f_pvalue(model, term_prefix):
         return float('nan')
     return model.f_test([f'{t} = 0' for t in matching]).pvalue
 
-for outcome in OUTCOMES:
+for outcome in outcomes:
     lhs = ref(outcome)
 
     # --- Screening: fit full model, drop insignificant predictors ---
     all_terms = (
         [
             cat_term(col, ref_level) 
-            for col, ref_level in CATEGORICAL_PREDICTORS.items()
+            for col, ref_level in categorical_predictors.items()
             ]
         +
-        [cont_term(p) for p in CONTINUOUS_PREDICTORS]
+        [cont_term(p) for p in continuous_predictors]
     )
     screen_formula = lhs + ' ~ ' + ' + '.join(all_terms)
-    cols_all = [outcome] + list(CATEGORICAL_PREDICTORS.keys()) + CONTINUOUS_PREDICTORS
+    cols_all = [outcome] + list(categorical_predictors.keys()) + continuous_predictors
     df_model = df_model_base[cols_all].dropna()
     screen_model = smf.ols(screen_formula, data=df_model).fit()
 
@@ -134,19 +134,19 @@ for outcome in OUTCOMES:
     print(f'  {"-"*45} {"-"*10}  {"-"*10}')
 
     active_cat = {}
-    for col, ref_level in CATEGORICAL_PREDICTORS.items():
+    for col, ref_level in categorical_predictors.items():
         prefix = f'C({ref(col)}, Treatment("{ref_level}"))'
         pval = joint_f_pvalue(screen_model, prefix)
-        keep = pval < SIGNIFICANCE_THRESHOLD
+        keep = pval < significance_threshold
         if keep:
             active_cat[col] = ref_level
         print(f'  {col:<45} {pval:>10.4f}  {"yes" if keep else "no":>10}')
 
     active_cont = []
-    for col in CONTINUOUS_PREDICTORS:
+    for col in continuous_predictors:
         term = cont_term(col)
         pval = screen_model.pvalues.get(term, float('nan'))
-        keep = pval < SIGNIFICANCE_THRESHOLD
+        keep = pval < significance_threshold
         if keep:
             active_cont.append(col)
         print(f'  {col:<45} {pval:>10.4f}  {"yes" if keep else "no":>10}')

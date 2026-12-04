@@ -3,16 +3,16 @@ import numpy as np
 from pathlib import Path
 
 
-# METRICS = ['AUROC', 'AUPR', 'AUPR ratio', 'AUPR gain', 'top_k_accuracy']
-METRICS = [
+# metrics = ['AUROC', 'AUPR', 'AUPR ratio', 'AUPR gain', 'top_k_accuracy']
+metrics = [
         'AUROC', 
         'AUPR gain', 
         'top_k_accuracy', 
         'precision_at_k', 
         'AUPR ratio', 
         'epr']
-DROPOUT_COL = '0_fraction__before_filtering__all'
-VARS_TO_STRATIFY = [
+dropout_col = '0_fraction__before_filtering__all'
+vars_to_stratify = [
     'cell normalised',
     # 'bulk normalised',
     'transform 1',
@@ -61,23 +61,23 @@ def load_df(output_path):
 
 
 def label_data_cases(df):
-    dropout = df.groupby('data_case')[DROPOUT_COL].mean()
+    dropout = df.groupby('data_case')[dropout_col].mean()
     df = df.copy()
     df['data_case'] = [f'{dc} | dropout {dropout[dc]:.2f}' for dc in df['data_case']]
     return df
 
 
 def to_long(df):
-    id_cols = [c for c in df.columns if c not in METRICS]
-    return df.melt(id_vars=id_cols, value_vars=METRICS,
+    id_cols = [c for c in df.columns if c not in metrics]
+    return df.melt(id_vars=id_cols, value_vars=metrics,
                    var_name='metric', value_name='value')
 
 
 def get_configs(df_long, major_col, minor_col):
     exclude = {major_col, minor_col, 'method', 'value'}
-    vars_to_stratify = [c for c in VARS_TO_STRATIFY
-                        if c in df_long.columns and c not in exclude]
-    options = {v: df_long[v].unique() for v in vars_to_stratify}
+    stratify_vars = [c for c in vars_to_stratify
+                     if c in df_long.columns and c not in exclude]
+    options = {v: df_long[v].unique() for v in stratify_vars}
     configs = []
     def recursive_combos(determined, remaining):
         from copy import deepcopy

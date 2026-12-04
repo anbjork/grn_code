@@ -27,9 +27,9 @@ import pandas as pd
 import anton_util
 from grn_code.functions import benchmark_method_against_reference
 
-C_GRID = np.concatenate([[0.0], np.logspace(-6, 1, 15)])
-PSEUDO_BULKS = ['1', '2']
-MIN_SNR = 0.1
+c_grid = np.concatenate([[0.0], np.logspace(-6, 1, 15)])
+pseudo_bulks = ['1', '2']
+min_snr = 0.1
 
 
 def ridge_lsco(Y, P, c):
@@ -53,8 +53,8 @@ def main(output_path):
     datasets = anton_util.unpickle_object(simulated_dir / 'preprocessed_data.pkl')
     datasets = [
             d for d in datasets
-            if str(d['meta']['pseudo_bulk']) in PSEUDO_BULKS
-            and d['meta']['dataset_parameters']['snr'] >= MIN_SNR
+            if str(d['meta']['pseudo_bulk']) in pseudo_bulks
+            and d['meta']['dataset_parameters']['snr'] >= min_snr
             ]
     anton_util.log_timestamp(f'{len(datasets)} datasets')
 
@@ -63,7 +63,7 @@ def main(output_path):
         m = d['meta']
         dp = m['dataset_parameters']
         ref = refs[dp['simulation_id']]
-        for c in C_GRID:
+        for c in c_grid:
             net = ridge_lsco(d['Y'], d['P'], c)
             stats = benchmark_method_against_reference(
                     method = f'ridge_lsco_{c:g}',
