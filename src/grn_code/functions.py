@@ -423,3 +423,19 @@ def merge_p_into_y(Y, P):
 
 
 
+
+
+
+
+def lasso_factory(density):
+    from grn_code import inference_functions as ifs
+    def f(*args, **kwargs):
+        return ifs.lasso_T_density(
+                *args, **kwargs, target_density=density
+                )
+    f.__name__ = f'lasso_T_density_{density}'
+    return f
+
+
+
+

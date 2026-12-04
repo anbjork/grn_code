@@ -147,13 +147,8 @@ def configure():
 
 
     from grn_code import inference_functions as functions
+    from grn_code.functions import lasso_factory
 
-    def lasso_factory(density):
-        def f(*args, **kwargs):
-            return functions.lasso_T_density(
-                    *args, **kwargs, target_density=density
-                    )
-        return f
     densities  = [0.3, 1, 10]
     lassos = [lasso_factory(density) for density in densities]
 
