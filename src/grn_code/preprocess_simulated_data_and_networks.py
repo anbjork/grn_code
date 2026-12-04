@@ -270,8 +270,6 @@ def apply_option_steps(datasets, preprocessing_options):
         )
 
 
-    # zscores are often calculated after log1p, not instead of, so
-    # separate those steps. Can reuse the transform function though.
     function_kwargs = {'meta_data_label': 'transform 2'}
     anton_util.log_timestamp(f'{function_kwargs = }')
     datasets = update_datasets(

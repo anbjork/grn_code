@@ -1,8 +1,6 @@
 
 
 def inference_simulated(output_path, inference_entries):
-    '''inference_entries: list of (function, dataset_filter or None), see
-    pipeline_code.as_inference_entries'''
 
     (output_path / 'inferences.pkl').unlink(missing_ok=True)
 
