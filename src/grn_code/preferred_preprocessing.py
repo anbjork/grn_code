@@ -84,19 +84,14 @@ def pick_preferred(df, single_cell_duplicates = single_cell_duplicate_methods):
     transform), with single_cell_suffix in the 'variant' column. Use raw
     method names, before any label translation.
 
-    If a run lacks the preferred pseudobulk setting (e.g. bulks only), fall
-    back to the other one and say so.
+    A method whose preferred preprocessing isn't in the data is left out, not
+    swapped for another preprocessing: a missing line in a plot is easier to
+    notice than a method shown on data it wasn't meant for.
     '''
     dfs = []
     for method in df['method'].dropna().unique():
         pb, t2, cd = preferred(method)
         picked = _select(df, method, pb, t2, cd)
-        if picked.empty:
-            other = bulks if pb == single_cells else single_cells
-            picked = _select(df, method, other, t2, cd)
-            if not picked.empty:
-                print(f'pick_preferred: {method}: no pseudo_bulk {pb}, '
-                        f'using {other}')
         if picked.empty:
             print(f'pick_preferred: {method}: preferred preprocessing '
                     f'{(pb, t2, cd)} not in the data, left out')
