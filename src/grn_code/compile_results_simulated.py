@@ -53,12 +53,14 @@ def compile_results_simulated(output_path):
 
     anton_util.log_timestamp('saving results...')
     anton_util.pickle_object(df, f'{output_path}.pkl')
-    drop_cols = ['plot_roc', 'plot_pr']
-    try:
-        df = df.drop(drop_cols, axis = 1)
-    except KeyError:
-        pass
-    df.to_csv(f'{output_path}.csv')
+    # CSV is slow because some columns are objects, like ROC paths
+    # drop_cols = ['plot_roc', 'plot_pr']
+    # More interables in cells remain. Skipping for now, I never use them
+    # try:
+    #     df = df.drop(drop_cols, axis = 1)
+    # except KeyError:
+    #     pass
+    # df.to_csv(f'{output_path}.csv')
 
 
 
