@@ -12,6 +12,11 @@ drop_methods = [
         'perfect_inference_filtered_genes',
         'zscore_ab',
         'dspin_inference_wrapper',
+        'lsco.T',
+        'bigsm_T',
+        'lasso_density_T_density_0.3',
+        'lasso_density_T_density_1',
+        'lasso_density_T_density_10',
         ]
 verbose_dspin_label = 'dspin__use_perturbation_matrix_True__perturbation_knockdown_value_-0.9__use_prior_h_True'
 method_label_translations = {
@@ -49,12 +54,9 @@ methods = set(df['method'])
 for method in drop_methods:
     if method in methods:
         df = df[df['method'] != method]
-# Transposed least squares variants: computed, but not benchmarked
-from grn_code.preferred_preprocessing import is_transposed_least_squares
-df = df[~df['method'].map(is_transposed_least_squares)]
 
-# One preprocessing per method, see grn_code/preferred_preprocessing.py.
-# The marginal methods also appear on single cells, labelled as such.
+# One preprocessing per method, on bulks and on single cells, see
+# grn_code/preferred_preprocessing.py.
 from grn_code.preferred_preprocessing import pick_preferred
 df = pick_preferred(df)
 for before, after in method_label_translations.items():

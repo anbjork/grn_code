@@ -26,6 +26,11 @@ drop_methods = [
         'perfect_inference_all_genes',
         'perfect_inference_filtered_genes',
         'zscore_ab',
+        'lsco.T',
+        'bigsm_T',
+        'lasso_density_T_density_0.3',
+        'lasso_density_T_density_1',
+        'lasso_density_T_density_10',
         ]
 verbose_dspin_label = 'dspin__use_perturbation_matrix_True__perturbation_knockdown_value_-0.9__use_prior_h_True'
 method_label_translations = {
@@ -113,11 +118,6 @@ def plot_metrics(output_path, major_col, minor_col):
     if pretty:
         for method in drop_methods:
             df_raw = df_raw.loc[df_raw['method'] != method, :]
-        # Transposed least squares variants: computed, but not benchmarked
-        from grn_code.preferred_preprocessing import (
-                is_transposed_least_squares)
-        df_raw = df_raw.loc[
-                ~df_raw['method'].map(is_transposed_least_squares), :]
 
     # Picked on raw method names, before translation
     from grn_code.preferred_preprocessing import pick_preferred
@@ -132,9 +132,9 @@ def plot_metrics(output_path, major_col, minor_col):
 
     df_raw = translate(df_raw)
     df_preferred_raw = translate(df_preferred_raw)
+    df_preferred_raw['base method'] = df_preferred_raw['method']
     df_preferred_raw['method'] = (df_preferred_raw['method']
             + df_preferred_raw['variant'])
-    df_preferred_raw = df_preferred_raw.drop(columns = 'variant')
 
     df_long = to_long(label_data_cases(df_raw))
     output_dir = Path(output_path) / 'simulated' / 'plots'
@@ -177,7 +177,7 @@ def plot_metrics(output_path, major_col, minor_col):
 
     anton_util.log_timestamp(f'plotting all preprocessings for chosen methods...')
 
-    methods_to_plot = []
+    methods_to_plot = ['RegDiffusion', 'D-SPIN', 'PSGRN']
     preprocessing_cols = ['cell normalised', 'bulk normalised', 'transform 1', 'transform 2', 'pseudo_bulk', 'shuffle', 'control_delta']
 
     for method in methods_to_plot:
@@ -213,6 +213,20 @@ def _make_plot(df_long, subplot_col):
     methods = sorted(df_long['method'].unique())
     colors = plt.cm.tab20.colors  # pyright: ignore
     x_positions = np.arange(len(methods))
+    # With variants (preferred preprocessings): one colour per method, one
+    # marker per variant. Otherwise one colour per x position.
+    labels = df_long.drop_duplicates('method').set_index('method')
+    if 'variant' in df_long.columns:
+        color_keys = sorted(df_long['base method'].unique())
+        variants = sorted(df_long['variant'].unique())
+        markers = ['o', 's', '^', 'D']
+        color_of = {m: colors[color_keys.index(labels.loc[m, 'base method'])]
+                for m in methods}
+        marker_of = {m: markers[variants.index(labels.loc[m, 'variant'])]
+                for m in methods}
+    else:
+        color_of = {m: colors[j] for j, m in enumerate(methods)}
+        marker_of = {m: 'o' for m in methods}
 
     fig, axes = plt.subplots(1, len(subplot_values),
                              figsize=(5 * len(subplot_values), 5),
@@ -227,7 +241,8 @@ def _make_plot(df_long, subplot_col):
             values = df_sub[df_sub['method'] == method]['value']
             jitter = np.random.normal(0, 0.1, len(values))
             ax.scatter(x_positions[j] + jitter, values,
-                       alpha=0.7, s=50, color=colors[j])
+                       alpha=0.7, s=50, color=color_of[method],
+                       marker=marker_of[method])
         ax.set_xticks(x_positions)
         # ax.set_xticklabels(methods, rotation=45, ha='right')
         # Small labels when crowded
