@@ -158,15 +158,19 @@ def configure():
             'compute differences': [True],
             }
     single_cell_filter = {
-            'pseudo_bulk': [False],
+            # 'pseudo_bulk': [False],
+            'pseudo_bulk': [2],
             'transform 2': ['zscores'],
             'compute differences': [False],
             }
     genie3_filter = {
+            'pseudo_bulk': [2],
             'transform 2': ['none'],
+            'compute differences': [False],
             }
     dspin_filter = {
-            'pseudo_bulk': [False],
+            # 'pseudo_bulk': [False],
+            'pseudo_bulk': [2],
             'transform 2': ['none'],
             'compute differences': [False],
             }
