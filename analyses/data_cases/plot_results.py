@@ -8,14 +8,14 @@ metrics = [
         'AUROC',
         'AUPR gain',
         'top_k_accuracy',
-        # 'precision_at_k',
-        # 'AUPR ratio',
-        # 'epr',
+        'precision_at_k',
+        'AUPR ratio',
+        'epr',
         ]
 dropout_col = '0_fraction__before_filtering__all'
 vars_to_stratify = [
-    'cell normalised',
-    # 'bulk normalised',
+    # 'cell normalised',
+    'bulk normalised',
     'transform 1',
     'transform 2',
     'pseudo_bulk',
@@ -107,7 +107,6 @@ def plot_metrics(output_path, major_col, minor_col):
     anton_util.log_timestamp('plotting...')
 
     df_raw = load_df(output_path)
-    # df_raw = df_raw.loc[df_raw['method'] != 'mean_difference_controls_only']
 
     # pretty assumes that all the methods for paper are present. Turn it off if not
     pretty = True
@@ -178,7 +177,7 @@ def plot_metrics(output_path, major_col, minor_col):
 
     anton_util.log_timestamp(f'plotting all preprocessings for chosen methods...')
 
-    methods_to_plot = ['DeepSEM']
+    methods_to_plot = []
     preprocessing_cols = ['cell normalised', 'bulk normalised', 'transform 1', 'transform 2', 'pseudo_bulk', 'shuffle', 'control_delta']
 
     for method in methods_to_plot:
@@ -234,7 +233,7 @@ def _make_plot(df_long, subplot_col):
         # Small labels when crowded
         ax.set_xticklabels(methods, rotation=45, ha='right', fontsize=6)
         ax.set_title(f'{subplot_val}')
-        # ax.set_ylim(-0.1, y_max * 1.1)
+        if False: ax.set_ylim(-0.1, y_max * 1.1)
         ax.grid(True, alpha=0.3)
         if i == 0:
             ax.set_ylabel('value')
