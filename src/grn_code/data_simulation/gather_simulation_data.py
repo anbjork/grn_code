@@ -62,6 +62,11 @@ def main(output_path, simulation_specifications):
     reference_networks = []
     for specification in simulation_specifications:
 
+        if specification['simulation_succeeded'] == False:
+            anton_util.log_timestamp(
+                    f"Simulation failed for {specification['parameter_tag']}, skipping")
+            continue
+
         m = get_simuation_matrices_from_specification(specification)
         Y = m['Y']
         meta = {

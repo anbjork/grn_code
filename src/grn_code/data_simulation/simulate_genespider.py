@@ -128,9 +128,6 @@ def job_manager(output_path, job_specifications):
 
     # job_specifications = job_specifications[:5]  # Debug
 
-    for job in job_specifications:
-        job['simulation_retries'] = 0
-
     chunk_dir = Path(f'{output_path}/simulation/tmp_simulation_input_chunks')
     chunk_dir.mkdir(exist_ok = True, parents = True)
 
@@ -149,6 +146,9 @@ def job_manager(output_path, job_specifications):
             f'Found {len(job_queue)} not yet started jobs, '
             f'out of {len(job_specifications)} total jobs'
             )
+
+    for job in job_queue:
+        job['simulation_retries'] = 0
 
     def requeue(jobs):
         given_up, retry = split_on_retries(jobs)
