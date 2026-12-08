@@ -395,3 +395,14 @@ The pipeline crossed every option for every method. So bulk-only options (contro
 - Paper: hard to explain without a lot of supporting analysis. Parked; come back to it if needed. Possible sentence: "On single cells, dropout improves Zscore and Mean Difference. Controlled experiments show the extra zeros make scores comparable across target genes rather than adding information; ranking scores within each target removes the effect."
 
 Scripts (session scratchpad, not kept; copy if needed): `sim_pairs.m` (paired Matlab simulations with the same calls as `simulate.m`), `run_exp.py`, `run_scaling.py`, `run_mech.py`.
+
+### 2026-12-08 (later): configs for a complete run; DeepSEM on z-scores
+
+**Configs reflect a complete run.** data_cases and parameter_cross configs now run every method on 2 bulks and single cells, each on its preferred preprocessing, with LASSO density 10 only. They describe the full design; fitting a run to a specific machine's memory is handled when running.
+
+**DeepSEM's preferred preprocessing changed to z-scores, no control differences** (reverses the 2026-12-04 decision). Nothing in that decision argued against z-scores:
+- "No z-scores" was only because DeepSEM z-scores each gene itself, over all values, so ours were redundant: least processing by default. DeepSEM's z-scoring undoes ours (both per gene), so the input is the same, and the 2026-12-04 differences between the two were training randomness.
+- "Single cells" chose the headline variant; every method is now shown on both.
+- "Controls kept" (no control differences) still holds.
+
+So DeepSEM reuses the z-score combination the marginal methods, RegDiffusion and PSGRN already use, and needs no preprocessing of its own (in parameter_cross, it would otherwise have added a ~21 GB single-cell combination). `preferred_preprocessing.py` lists `deepsem` under the z-score methods. data_cases' existing DeepSEM results cover every combination, so plots now show the z-scored ones.
