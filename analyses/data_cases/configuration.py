@@ -149,28 +149,23 @@ def configure():
     from grn_code import inference_functions as functions
     from grn_code.functions import lasso_factory
 
-    densities  = [0.3, 1, 10]
+    densities  = [10]
     lassos = [lasso_factory(density) for density in densities]
 
+    # Each method only on its preferred preprocessing (see
+    # preferred_preprocessing.py), on 2 bulks and on single cells.
     least_squares_filter = {
-            'pseudo_bulk': [2],
+            'pseudo_bulk': [False, 2],
             'transform 2': ['none'],
             'compute differences': [True],
             }
-    single_cell_filter = {
-            # 'pseudo_bulk': [False],
-            'pseudo_bulk': [2],
+    zscore_filter = {
+            'pseudo_bulk': [False, 2],
             'transform 2': ['zscores'],
             'compute differences': [False],
             }
-    genie3_filter = {
-            'pseudo_bulk': [2],
-            'transform 2': ['none'],
-            'compute differences': [False],
-            }
-    dspin_filter = {
-            # 'pseudo_bulk': [False],
-            'pseudo_bulk': [2],
+    untransformed_filter = {
+            'pseudo_bulk': [False, 2],
             'transform 2': ['none'],
             'compute differences': [False],
             }
@@ -184,10 +179,11 @@ def configure():
             functions.perfect_inference,
             (functions.bigsm_inference, least_squares_filter),
             *[(lasso, least_squares_filter) for lasso in lassos],
-            (functions.regdiffusion_inference, single_cell_filter),
-            (functions.psgrn_inference, single_cell_filter),
-            (functions.dspin_inference_wrapper, dspin_filter),
-            (functions.genie3_inference, genie3_filter),
+            (functions.regdiffusion_inference, zscore_filter),
+            (functions.psgrn_inference, zscore_filter),
+            (functions.deepsem_inference, zscore_filter),
+            (functions.dspin_inference_wrapper, untransformed_filter),
+            (functions.genie3_inference, untransformed_filter),
             ]
 
 

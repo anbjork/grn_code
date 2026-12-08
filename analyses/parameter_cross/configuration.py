@@ -63,8 +63,9 @@ def configure():
     #         }
     # Each method's preferred combination is picked in plotting, see
     # grn_code/preferred_preprocessing.py. Bulks with every option; single
-    # cells only with z-scores and no control differences, which is what the
-    # marginal methods (z-score, mean difference, correlation) use there.
+    # cells only with the two preferred combinations: z-scores without
+    # control differences (marginal methods, RegDiffusion, PSGRN, DeepSEM),
+    # and no transform with control differences (least squares).
     preprocessing_options = [
             {
                 'cell normalised': [False],
@@ -84,6 +85,15 @@ def configure():
                 'shuffle': [False],
                 'compute differences': [False],
                 },
+            {
+                'cell normalised': [False],
+                'bulk normalised': ['median'],
+                'transform 1': ['log1p'],
+                'transform 2': ['none'],
+                'pseudo_bulk': [False],
+                'shuffle': [False],
+                'compute differences': [True],
+                },
             ]
 
 
@@ -93,39 +103,38 @@ def configure():
     from grn_code import inference_functions as functions
     from grn_code.functions import lasso_factory
 
-    densities = [1, 0.3, 10]
+    densities = [10]
     lassos = [lasso_factory(density) for density in densities]
 
-    # Least squares methods only on their preferred preprocessing (see
-    # preferred_preprocessing.py). 2 bulks are much faster than single cells
-    # for BiGSM and LASSO, which makes LASSO affordable here.
+    # Each method only on its preferred preprocessing (see
+    # preferred_preprocessing.py), on 2 bulks and on single cells.
     least_squares_filter = {
-            'pseudo_bulk': [2],
+            'pseudo_bulk': [False, 2],
             'transform 2': ['none'],
             'compute differences': [True],
             }
-    # Single-cell methods on single cells with z-scores, as in the earlier
-    # parameter_cross runs.
-    single_cell_filter = {
-            'pseudo_bulk': [False],
+    zscore_filter = {
+            'pseudo_bulk': [False, 2],
             'transform 2': ['zscores'],
             'compute differences': [False],
             }
 
     # Inference runs one method at a time over all datasets and saves after
-    # each, so the order is by expected runtime (from the 2026-11-28 logs
-    # and earlier runs), slowest last. Left out: GENIE3 (slow), DeepSEM (runs
-    # on another computer), D-SPIN (no z-score-free single cells here).
+    # each, so the order is by expected runtime (from earlier runs), slowest
+    # last: BiGSM and LASSO on single cells take the longest. Left out:
+    # GENIE3 (slow), D-SPIN (no single cells without z-scores and control
+    # differences here). DeepSEM z-scores each gene itself, so z-scored input
+    # is the same to it as untransformed.
     inference_functions = [
             functions.fast_methods_inference,
             functions.random_inference,
             functions.correlation_inference,
             functions.perfect_inference,
-            # bigsm_T comes with it, but isn't benchmarked.
+            (functions.regdiffusion_inference, zscore_filter),
+            (functions.psgrn_inference, zscore_filter),
+            (functions.deepsem_inference, zscore_filter),
             (functions.bigsm_inference, least_squares_filter),
             *[(lasso, least_squares_filter) for lasso in lassos],
-            (functions.regdiffusion_inference, single_cell_filter),
-            (functions.psgrn_inference, single_cell_filter),
             ]
 
 

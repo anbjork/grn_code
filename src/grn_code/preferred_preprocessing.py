@@ -6,11 +6,11 @@ settings = {'2': ', bulks', 'False': ', single cells'}
 
 least_squares_methods = ('lsco', 'bigsm',
         'lasso_density_0.3', 'lasso_density_1', 'lasso_density_10')
-untransformed_methods = ('genie3.T', 'deepsem',
+untransformed_methods = ('genie3.T',
         'dspin__use_perturbation_matrix_True__perturbation_knockdown_value_-0.9__use_prior_h_True')
 zscore_methods = ('mean_difference', 'mean_difference_controls_only',
         'zscore_dream3', 'zscore_ab', 'correlation', 'random', 'psgrn',
-        'regdiffusion')
+        'regdiffusion', 'deepsem')
 
 
 def preferred(method):
