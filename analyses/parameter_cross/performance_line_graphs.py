@@ -160,7 +160,8 @@ def plot(y_var, x_var, x_transform, dependent_var, error_bars = True):
 def dropouts_against_dispersion(dropout_col):
     plt.close('all')
     fig, ax = plt.subplots(figsize=(10, 6))
-    ax.scatter(df['dispersion'], df[dropout_col])
+    dftmp = df[df['controlled_var'] == 'dispersion']
+    ax.scatter(dftmp['dispersion'], dftmp[dropout_col])
     out = f'{output_dir}/dropouts_against_dispersion__{dropout_col}'
     fig.savefig(f'{out}.png')
     ax.set_xlim(None, 5)
