@@ -26,6 +26,8 @@ drop_methods = [
         'perfect_inference_all_genes',
         'perfect_inference_filtered_genes',
         'zscore_ab',
+        'lasso_density_0.3',
+        'lasso_density_1',
         'lsco.T',
         'bigsm_T',
         'lasso_density_T_density_0.3',
@@ -54,6 +56,28 @@ method_label_translations = {
     'regdiffusion': 'RegDiffusion',
     'genie3.T': 'GENIE3',
     }
+# Paper methods, in x and legend order, grouped by family; baselines last
+method_colors = {
+    'LSCO': '#1f77b4',
+    'BiGSM': '#17becf',
+    'LASSO, density 10': '#393b79',
+    'Zscore': '#ff7f0e',
+    'Mean Difference': '#8c564b',
+    'GENIE3': '#2ca02c',
+    'DeepSEM': '#d62728',
+    'RegDiffusion': '#9467bd',
+    'PSGRN': '#e377c2',
+    'D-SPIN': '#bcbd22',
+    'Correlation': '#000000',
+    'Random': '#7f7f7f',
+    }
+# (row, column): SNR decreases down, dropout increases right
+grid_positions = {
+    'easy': (0, 0),
+    'higher dropout 30': (0, 1),
+    'lower snr 0.05': (1, 0),
+    'hard': (1, 1),
+    }
 
 
 
@@ -67,9 +91,15 @@ def load_df(output_path):
 
 
 def label_data_cases(df):
+    # 'name | title'; the name places the panel, see grid_positions
     dropout = df.groupby('data_case')[dropout_col].mean()
+    snr = df.groupby('data_case')['snr'].unique()
+    for dc, values in snr.items():
+        if len(values) != 1:
+            raise ValueError(f'label_data_cases: {dc} has SNRs {values}')
     df = df.copy()
-    df['data_case'] = [f'{dc} | dropout {dropout[dc]:.2f}' for dc in df['data_case']]
+    df['data_case'] = [f'{dc} | SNR {snr[dc][0]:g}  |  Dropout {dropout[dc]:.2f}'
+            for dc in df['data_case']]
     return df
 
 
@@ -154,8 +184,8 @@ def plot_metrics(output_path, major_col, minor_col):
             plot_name = f'{major_val} | {config_name}'
             anton_util.log_timestamp(f'{plot_name}...')
             fig = _make_plot(df_major, subplot_col=minor_col)
-            fig.text(0.5, 1.02, major_val, ha='center', fontsize=12, fontweight='bold')
-            fig.text(0.5, 0.97, config_name, ha='center', fontsize=12)
+            fig.text(0.5, 1.05, major_val, ha='center', fontsize=12, fontweight='bold')
+            fig.text(0.5, 1.0, config_name, ha='center', fontsize=12)
             fig.savefig(output_dir / f'{plot_name}.png', dpi=300, bbox_inches='tight')
             plt.close()
 
@@ -209,50 +239,91 @@ def plot_metrics(output_path, major_col, minor_col):
 
 
 def _make_plot(df_long, subplot_col):
-    subplot_values = df_long[subplot_col].unique()
-    methods = sorted(df_long['method'].unique())
-    colors = plt.cm.tab20.colors  # pyright: ignore
-    x_positions = np.arange(len(methods))
-    # With variants (preferred preprocessings): one colour per method, one
-    # marker per variant. Otherwise one colour per x position.
-    labels = df_long.drop_duplicates('method').set_index('method')
+    from matplotlib.lines import Line2D
+    # Groups of points: (label, rows, x position, colour, marker)
+    groups = []
+    legend_handles = []
+    variant_handles = []
     if 'variant' in df_long.columns:
-        color_keys = sorted(df_long['base method'].unique())
+        # Preferred preprocessings: colour per method, marker per variant,
+        # variants side by side at the method's x position
+        present = set(df_long['base method'])
+        unknown = present - set(method_colors)
+        if unknown:
+            raise ValueError(f'_make_plot: no colour for methods {unknown}')
+        base_methods = [m for m in method_colors if m in present]
         variants = sorted(df_long['variant'].unique())
         markers = ['o', 's', '^', 'D']
-        color_of = {m: colors[color_keys.index(labels.loc[m, 'base method'])]
-                for m in methods}
-        marker_of = {m: markers[variants.index(labels.loc[m, 'variant'])]
-                for m in methods}
+        offsets = np.linspace(-0.2, 0.2, len(variants))
+        for j, base in enumerate(base_methods):
+            for k, variant in enumerate(variants):
+                rows = ((df_long['base method'] == base)
+                        & (df_long['variant'] == variant))
+                groups.append((rows, j + offsets[k],
+                        method_colors[base], markers[k]))
+        legend_handles += [Line2D([], [], ls='', marker='o', ms=8,
+                color=method_colors[m], label=m) for m in base_methods]
+        variant_handles += [Line2D([], [], ls='', marker=markers[k], ms=8,
+                markerfacecolor='none', markeredgecolor='black',
+                label=v.removeprefix(', ').capitalize()) for k, v in enumerate(variants)]
+        n_x = len(base_methods)
+        jitter_sd = 0.06
     else:
-        color_of = {m: colors[j] for j, m in enumerate(methods)}
-        marker_of = {m: 'o' for m in methods}
-
-    fig, axes = plt.subplots(1, len(subplot_values),
-                             figsize=(5 * len(subplot_values), 5),
-                             squeeze=False)
-    axes = axes[0]
-    plt.subplots_adjust(bottom=0.4)
-
-    for i, (ax, subplot_val) in enumerate(zip(axes, subplot_values)):
-        df_sub = df_long[df_long[subplot_col] == subplot_val].copy()
-        y_max = df_sub['value'].max()
+        colors = plt.cm.tab20.colors  # pyright: ignore
+        methods = sorted(df_long['method'].unique())
         for j, method in enumerate(methods):
-            values = df_sub[df_sub['method'] == method]['value']
-            jitter = np.random.normal(0, 0.1, len(values))
-            ax.scatter(x_positions[j] + jitter, values,
-                       alpha=0.7, s=50, color=color_of[method],
-                       marker=marker_of[method])
-        ax.set_xticks(x_positions)
-        # ax.set_xticklabels(methods, rotation=45, ha='right')
-        # Small labels when crowded
-        ax.set_xticklabels(methods, rotation=45, ha='right', fontsize=6)
-        ax.set_title(f'{subplot_val}')
-        if False: ax.set_ylim(-0.1, y_max * 1.1)
-        ax.grid(True, alpha=0.3)
-        if i == 0:
-            ax.set_ylabel('value')
+            groups.append((df_long['method'] == method, j, colors[j], 'o'))
+        legend_handles += [Line2D([], [], ls='', marker='o', ms=8,
+                color=colors[j], label=m) for j, m in enumerate(methods)]
+        n_x = len(methods)
+        jitter_sd = 0.1
 
+    fig, axes = plt.subplots(2, 2, figsize=(12, 6.5))
+    fig.subplots_adjust(left=0.07, right=0.75, top=0.92, bottom=0.04,
+            hspace=0.25, wspace=0.2)
+
+    for subplot_val in df_long[subplot_col].unique():
+        name, title = subplot_val.split(' | ', 1)
+        row, col = grid_positions[name]
+        ax = axes[row, col]
+        in_subplot = df_long[subplot_col] == subplot_val
+        for rows, x, color, marker in groups:
+            values = df_long.loc[rows & in_subplot, 'value']
+            jitter = np.random.normal(0, jitter_sd, len(values))
+            ax.scatter(x + jitter, values, alpha=0.7, s=40,
+                    color=color, marker=marker)
+        # No method labels (see legend); lines between methods
+        ax.set_xticks(np.arange(n_x + 1) - 0.5)
+        ax.set_xticklabels([])
+        ax.tick_params(axis='x', length=0)
+        ax.set_xlim(-0.5, n_x - 0.5)
+        ax.set_title(title)
+        ax.grid(True, alpha=0.3)
+        if col == 0:
+            ax.set_ylabel(df_long['metric'].iloc[0])
+
+    # Direction of change between the panels, as axes from one origin
+    from matplotlib.patches import FancyArrowPatch
+    def arrow(start, end):
+        fig.add_artist(FancyArrowPatch(start, end,
+                transform=fig.transFigure, arrowstyle='-|>',
+                mutation_scale=12, lw=1.2, color='black',
+                shrinkA=0, shrinkB=0))
+    x0, y0 = 0.79, 0.86
+    dx = 0.055
+    dy = dx * fig.get_figwidth() / fig.get_figheight()
+    arrow((x0, y0), (x0 + dx, y0))
+    arrow((x0, y0), (x0, y0 - dy))
+    fig.text(x0 + dx / 2, y0 + 0.01, 'Higher dropout',
+            ha='center', va='bottom', fontsize=10)
+    fig.text(x0 + 0.01, y0 - dy, 'Lower SNR',
+            ha='left', va='center', fontsize=10)
+
+    fig.legend(handles=legend_handles, title='Method', loc='upper left',
+            bbox_to_anchor=(0.77, 0.68), frameon=False, alignment='left')
+    if variant_handles:
+        fig.legend(handles=variant_handles, title='Data', loc='upper left',
+                bbox_to_anchor=(0.77, 0.21), frameon=False, alignment='left')
     return fig
 
 
