@@ -360,3 +360,38 @@ The pipeline crossed every option for every method. So bulk-only options (contro
 **Decision: preferred preprocessing is single cells, no z-scores, controls kept.** DeepSEM is published as a single-cell method (scRNA-seq, BEELINE datasets), and it z-scores internally and doesn't ask for control differences. The bulk results are kept for the argument below, not as DeepSEM's headline.
 
 **Why bulks help (speculation, untested).** DeepSEM is a linear structural equation model wrapped in a VAE. Averaging cells into bulks removes count noise, which helps the linear core the same way it helps LSCO. This ties into the 2026-11-30 notes on objectives and identifiability. The network is fitted to minimise expression reconstruction error, not to recover the network, which isn't observable. The flexible parts around the linear core give the model other ways to reconstruct the expression without a good network, so the network can drift. The nonlinearity doesn't add anything for the network. At best the model does what its linear core would do alone, and only once the data is clean enough for that core.
+
+### 2026-12-08: dropout helps single-cell marginal methods (ranking across targets)
+
+**Observation.** In parameter_cross, AUPR gain against zero fraction rises from the lowest zero fractions to ~0.63 for single-cell Zscore, Mean Difference and PSGRN, then falls as expected. No bug: the dispersion arm holds only its own 17 levels × 10 replicates, SNR and cell count fixed, no duplicates, one seed per dataset.
+- In GeneSPIDER, dispersion enters only the dropout mask (`scdata.m`, lines 108–120), as the NB zero probability per gene, from the gene's mean. Higher dispersion → more zeros. At dispersion ≤ ~1 the added dropout is near nil; the ~0.45 zero fraction there is rounding zeros.
+- Dispersion ≤ 0.5 vs 1–3 (real arm, Mann-Whitney): single-cell Zscore 0.27 → 0.39, Mean Difference 0.28 → 0.39, PSGRN 0.14 → 0.25 (p < 0.001). Bulks flat (p > 0.1); the dip near the low end of the bulk curves is rolling-mean noise (dataset SD ~0.15, window 15).
+- Within a dispersion level, zero fraction doesn't predict performance (correlations scattered around zero), so "harder datasets get fewer zeros" doesn't explain it.
+
+**Paired experiment: the zeros cause it.** 10 seeds simulated at dispersion 0.1 and 2.5 with the same `rng` seed. Dropout is the last random step, so network, counts and noise are identical and only the zeros differ (checked). Plus a control: dispersion 0.1 with zeros added evenly over genes, to the dispersion 2.5 zero fraction. Pipeline preprocessing (median, log1p, z-scores, no control differences). AUPR gain:
+
+| | disp 0.1 (45% zeros) | disp 2.5 (62%) | disp 0.1 + even zeros (62%) |
+|---|---|---|---|
+| Zscore, single cells | 0.260 | 0.327 (up in 9/10) | 0.393 (10/10) |
+| Mean Difference, single cells | 0.261 | 0.326 (9/10) | 0.392 (10/10) |
+| Zscore, bulks | 0.387 | 0.359 (down in 9/10) | 0.385 (no change) |
+
+**It's the ranking across target genes, not information.** Zscore output is regulators × targets; AUPR ranks all edges together. Replacing scores by percentile ranks within each column (target) removes scale differences between targets; then single-cell Zscore gets 0.35 / 0.34 / 0.37 (no dropout effect left), and the no-dropout case jumps from 0.26 to 0.35. Ranking within rows (regulators) gives 0.20 / 0.23 / 0.25: the effect remains, and useful regulator-strength information is lost. So the regulator order within each target is good; some targets score high across all regulators.
+
+**Mechanism: highly expressed targets resolve indirect effects more precisely.** Per target, the floor (median |z| over non-edges) vs target properties, Spearman, means over 10 seeds:
+
+| | disp 0.1 | disp 2.5 | even zeros |
+|---|---|---|---|
+| ρ(floor, mean expression) | 0.62 | 0.25 | 0.12 |
+| ρ(floor, indirect influence received, from G = A⁻¹) | 0.34 | 0.32 | 0.21 |
+| ρ(floor, in-degree) | 0.23 | 0.13 | 0.11 |
+| Spread of floors across targets (CV) | 0.24 | 0.15 | 0.15 |
+| Share of top 5% edges held by the 10% highest-floor targets | 21% | 15% | 15% |
+
+- Non-edge z-scores carry real indirect shifts (|z| tracks |G| on non-edges, ρ ≈ 0.3–0.4). Highly expressed targets have continuous counts and measure those shifts precisely; weakly expressed ones are mostly 0s and 1s. So high-expression targets score high everywhere and crowd the top of the global ranking.
+- A zero costs a highly expressed gene more variance than a weakly expressed one, which evens out precision across targets. GeneSPIDER's dropout lands mostly on low-expression genes, which already have zeros, so it evens out less than uniform zeros: matching the AUPR ordering uniform > disp 2.5 > disp 0.1.
+- Indirect effects themselves stay (ρ 0.34 → 0.32 at disp 2.5): the known weakness of marginal methods, not fixed by dropout.
+- So it's a shortcoming of the methods (marginal scores not comparable across targets, picking up indirect effects), not of the benchmark code. Part of it comes from the simulator's low counts (rounding zeros make weak genes coarse); plausible in real data, not shown.
+- Paper: hard to explain without a lot of supporting analysis. Parked; come back to it if needed. Possible sentence: "On single cells, dropout improves Zscore and Mean Difference. Controlled experiments show the extra zeros make scores comparable across target genes rather than adding information; ranking scores within each target removes the effect."
+
+Scripts (session scratchpad, not kept; copy if needed): `sim_pairs.m` (paired Matlab simulations with the same calls as `simulate.m`), `run_exp.py`, `run_scaling.py`, `run_mech.py`.
