@@ -34,43 +34,8 @@ drop_methods = [
         'lasso_density_T_density_1',
         'lasso_density_T_density_10',
         ]
-verbose_dspin_label = 'dspin__use_perturbation_matrix_True__perturbation_knockdown_value_-0.9__use_prior_h_True'
-method_label_translations = {
-    verbose_dspin_label: 'D-SPIN',
-    'lsco': 'LSCO',
-    'lsco.T': 'LSCO.T',
-    'zscore_dream3': 'Zscore',
-    'bigsm': 'BiGSM',
-    'bigsm_T': 'BiGSM.T',
-    'correlation': 'Correlation',
-    'deepsem': 'DeepSEM',
-    'lasso_density_0.3': 'LASSO, density 0.3',
-    'lasso_density_1': 'LASSO, density 1',
-    'lasso_density_10': 'LASSO, density 10',
-    'lasso_density_T_density_0.3': 'LASSO.T, density 0.3',
-    'lasso_density_T_density_1': 'LASSO.T, density 1',
-    'lasso_density_T_density_10': 'LASSO.T, density 10',
-    'mean_difference': 'Mean Difference',
-    'psgrn': 'PSGRN',
-    'random': 'Random',
-    'regdiffusion': 'RegDiffusion',
-    'genie3.T': 'GENIE3',
-    }
-# Paper methods, in x and legend order, grouped by family; baselines last
-method_colors = {
-    'LSCO': '#1f77b4',
-    'BiGSM': '#17becf',
-    'LASSO, density 10': '#393b79',
-    'Zscore': '#ff7f0e',
-    'Mean Difference': '#8c564b',
-    'GENIE3': '#2ca02c',
-    'DeepSEM': '#d62728',
-    'RegDiffusion': '#9467bd',
-    'PSGRN': '#e377c2',
-    'D-SPIN': '#bcbd22',
-    'Correlation': '#000000',
-    'Random': '#7f7f7f',
-    }
+from grn_code.plot_style import (method_label_translations,
+        method_colors, variant_styles, check_methods)
 # (row, column): SNR decreases down, dropout increases right
 grid_positions = {
     'easy': (0, 0),
@@ -248,24 +213,24 @@ def _make_plot(df_long, subplot_col):
         # Preferred preprocessings: colour per method, marker per variant,
         # variants side by side at the method's x position
         present = set(df_long['base method'])
-        unknown = present - set(method_colors)
-        if unknown:
-            raise ValueError(f'_make_plot: no colour for methods {unknown}')
+        check_methods(present)
         base_methods = [m for m in method_colors if m in present]
-        variants = sorted(df_long['variant'].unique())
-        markers = ['o', 's', '^', 'D']
+        variants = [v for v in variant_styles if v in set(df_long['variant'])]
+        unknown = set(df_long['variant']) - set(variants)
+        if unknown:
+            raise ValueError(f'_make_plot: no style for variants {unknown}')
         offsets = np.linspace(-0.2, 0.2, len(variants))
         for j, base in enumerate(base_methods):
             for k, variant in enumerate(variants):
                 rows = ((df_long['base method'] == base)
                         & (df_long['variant'] == variant))
                 groups.append((rows, j + offsets[k],
-                        method_colors[base], markers[k]))
+                        method_colors[base], variant_styles[variant]['marker']))
         legend_handles += [Line2D([], [], ls='', marker='o', ms=8,
                 color=method_colors[m], label=m) for m in base_methods]
-        variant_handles += [Line2D([], [], ls='', marker=markers[k], ms=8,
+        variant_handles += [Line2D([], [], ls='', marker=variant_styles[v]['marker'], ms=8,
                 markerfacecolor='none', markeredgecolor='black',
-                label=v.removeprefix(', ').capitalize()) for k, v in enumerate(variants)]
+                label=variant_styles[v]['label']) for v in variants]
         n_x = len(base_methods)
         jitter_sd = 0.06
     else:

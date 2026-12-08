@@ -12,30 +12,16 @@ drop_methods = [
         'perfect_inference_filtered_genes',
         'zscore_ab',
         'dspin_inference_wrapper',
+        'lasso_density_0.3',
+        'lasso_density_1',
         'lsco.T',
         'bigsm_T',
         'lasso_density_T_density_0.3',
         'lasso_density_T_density_1',
         'lasso_density_T_density_10',
         ]
-verbose_dspin_label = 'dspin__use_perturbation_matrix_True__perturbation_knockdown_value_-0.9__use_prior_h_True'
-method_label_translations = {
-    verbose_dspin_label: 'D-SPIN',
-    'lsco': 'LSCO',
-    'lsco.T': 'LSCO.T',
-    'zscore_dream3': 'Zscore',
-    'bigsm': 'BiGSM',
-    'bigsm_T': 'BiGSM.T',
-    'correlation': 'Correlation',
-    'deepsem': 'DeepSEM',
-    'lasso_density_0.3': 'LASSO, density 0.3',
-    'lasso_density_1': 'LASSO, density 1',
-    'lasso_density_10': 'LASSO, density 10',
-    'mean_difference': 'Mean Difference',
-    'psgrn': 'PSGRN',
-    'random': 'Random',
-    'regdiffusion': 'RegDiffusion',
-    }
+from grn_code.plot_style import (method_label_translations,
+        method_colors, variant_styles, check_methods)
 
 
 
@@ -62,8 +48,10 @@ df = pick_preferred(df)
 for before, after in method_label_translations.items():
     if before in methods:
         df.loc[df['method'] == before, 'method'] = after
-df['method'] = df['method'] + df['variant']
-df = df.drop(columns = 'variant')
+check_methods(df['method'])
+unknown = set(df['variant']) - set(variant_styles)
+if unknown:
+    raise ValueError(f'no style for variants {unknown}')
 
 
 from pathlib import Path
@@ -75,7 +63,7 @@ dropout_cols = [
         '0_fraction__after_filtering__all',
         ]
 y_vars = ['AUROC', 'AUPR gain', 'top_k_accuracy']
-# y_vars = ['AUROC']  # Debug
+# y_vars = ['AUPR gain']  # Debug
 
 controlled_vars = {'snr', 'cell_count'}
 dependent_vars = {'dispersion': dropout_cols}
@@ -117,44 +105,63 @@ def plot(y_var, x_var, x_transform, dependent_var, error_bars = True):
 
     plt.close('all')
     fig, ax = plt.subplots(figsize=(10, 6))
-    methods = set(dfs['method'])
-    if np.nan in methods: methods.remove(np.nan)
-    methods = sorted(methods)
-    # tab20 comes in dark/light pairs of one hue; take the dark ones first
-    # so neighbouring methods get distinct hues
-    tab20 = plt.get_cmap('tab20').colors  # pyright: ignore
-    colors = tab20[0::2] + tab20[1::2]
-    for i, method in enumerate(methods):
-        df_method = dfs[dfs['method'] == method]
-        df_method = df_method.sort_values(by=x_disp)
-        if x_var in controlled_vars:
-            grouped = df_method.groupby(x_disp)[y_var]
-            means = grouped.mean()
-            sds = grouped.std()
-            if error_bars:
-                ax.errorbar(means.index, means, yerr=sds, label=method, capsize=3, color=colors[i % len(colors)])
+    present = set(dfs['method'])
+    methods = [m for m in method_colors if m in present]
+    variants = [v for v in variant_styles if v in set(dfs['variant'])]
+    for method in methods:
+        for variant in variants:
+            df_method = dfs[(dfs['method'] == method) & (dfs['variant'] == variant)]
+            if df_method.empty:
+                continue
+            df_method = df_method.sort_values(by=x_disp)
+            style = dict(color=method_colors[method],
+                    linestyle=variant_styles[variant]['linestyle'],
+                    linewidth=variant_styles[variant]['linewidth'])
+            if x_var in controlled_vars:
+                grouped = df_method.groupby(x_disp)[y_var]
+                means = grouped.mean()
+                sds = grouped.std()
+                marker = variant_styles[variant]['marker']
+                if error_bars:
+                    ax.errorbar(means.index, means, yerr=sds, capsize=3,
+                            marker=marker, markersize=4, **style)
+                else:
+                    ax.plot(means.index, means, marker=marker, markersize=4,
+                            **style)
             else:
-                ax.plot(means.index, means, marker='o', markersize=3, label=method, color=colors[i % len(colors)])
-        else:
-            x = np.array(df_method[x_disp])
-            smooth = np.array(df_method[y_var].rolling(window=15, center=True).mean())
-            ax.plot(x, smooth, label=method, color=colors[i % len(colors)])
-    # ax.set_xlim(0.75, 1)
+                x = np.array(df_method[x_disp])
+                smooth = np.array(df_method[y_var].rolling(window=15, center=True).mean())
+                ax.plot(x, smooth, **style)
     ax.set_xlabel(x_disp)
     ax.set_ylabel(y_var)
-    plt.legend(bbox_to_anchor=(1.05, 0.5), loc="center left", borderaxespad=0)
+    from matplotlib.lines import Line2D
+    method_handles = [Line2D([], [], ls='', marker='o', ms=8,
+            color=method_colors[m], label=m) for m in methods]
+    # Markers only where the plot has points; smoothed lines have none
+    with_markers = x_var in controlled_vars
+    variant_handles = [Line2D([], [], color='black',
+            lw=variant_styles[v]['linewidth'],
+            linestyle=variant_styles[v]['linestyle'],
+            marker=variant_styles[v]['marker'] if with_markers else '', ms=6,
+            markerfacecolor='none', label=variant_styles[v]['label'])
+            for v in variants]
+    fig.legend(handles=method_handles, title='Method', loc='upper left',
+            bbox_to_anchor=(1.0, 0.9), frameon=False, alignment='left')
+    fig.legend(handles=variant_handles, title='Data', loc='upper left',
+            bbox_to_anchor=(1.0, 0.3), frameon=False, alignment='left',
+            handlelength=4.5)
     plt.tight_layout()
 
     out_base = f'{output_dir}/{y_var}_against_{x_disp}'
     if not error_bars:
         out_base = f'{out_base}__no_error_bars'
-    fig.savefig(f'{out_base}.png')
+    fig.savefig(f'{out_base}.png', bbox_inches='tight')
     if x_var in xlims.keys() and x_transform is None:
         lim_tuples = xlims[x_var]
         for lim_tuple in lim_tuples:
             xlim = lim_tuple[1]
             ax.set_xlim(lim_tuple)  # pyright: ignore
-            fig.savefig(f'{out_base}__xlim_{xlim}.png')
+            fig.savefig(f'{out_base}__xlim_{xlim}.png', bbox_inches='tight')
 
 
 def dropouts_against_dispersion(dropout_col):
