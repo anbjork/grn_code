@@ -406,3 +406,14 @@ Scripts (session scratchpad, not kept; copy if needed): `sim_pairs.m` (paired Ma
 - "Controls kept" (no control differences) still holds.
 
 So DeepSEM reuses the z-score combination the marginal methods, RegDiffusion and PSGRN already use, and needs no preprocessing of its own (in parameter_cross, it would otherwise have added a ~21 GB single-cell combination). `preferred_preprocessing.py` lists `deepsem` under the z-score methods. data_cases' existing DeepSEM results cover every combination, so plots now show the z-scored ones.
+
+### 2026-12-09: choosing the ridge strength without ground truth (idea, not this paper)
+
+A collaborator's view: ways to set the ridge strength for GRN inference have been proposed for ~30 years and none work. What we have that bears on it:
+
+- **Empirical optimum.** On 2 bulks, λ = c × mean eigenvalue of YYᵀ with c ≈ 0.01 was best at every SNR from 0.5 to 100 (2026-11-29 table). A fixed relative ridge may be close to a good default, at least in this simulator.
+- **Prediction picks the wrong penalty.** In the paused LASSO CV experiment (branch `lasso_experiments`, 2026-11-18), the penalty with the lowest held-out prediction error gave ~60 edges per gene against ~1.4 true, and near-empty networks in the noisier cases. The penalty that predicts best isn't the one that recovers structure best, which is plausibly why prediction-based choices (CV, GCV) fail for GRNs.
+- **Hoerl & Kennard's ridge trace** (Technometrics 1970) targets parameter stability instead: take the smallest k at which the coefficient estimates stop changing. That aims at the parameters, which is what structure recovery needs. Known weaknesses: the original is chosen by eye, with no optimality guarantee; later work made automatic versions.
+- **Stability selection** (Meinshausen & Bühlmann 2010) is the modern relative: keep what stays stable under resampling. TIGRESS (Haury et al. 2012) does this with LARS for GRNs. As far as we know it regresses targets on regulators from expression alone, without modelling the perturbations, and it hasn't performed well in what we've seen so far.
+- **Idea:** combine the two. Stability selection or a ridge-trace criterion on a perturbation-aware least-squares model (LSCO/ridge with known P, resampling cells or bulks within perturbations). The perturbations give the regression its identifiability; stability gives a ground-truth-free way to choose the penalty.
+- **Cheap first test:** on the existing c-grid data, compute a data-only stability criterion (ridge trace, or rank stability of the edge scores under resampling of bulks) and check whether it lands near c ≈ 0.01 across SNRs.
