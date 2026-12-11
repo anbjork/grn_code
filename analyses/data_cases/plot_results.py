@@ -6,6 +6,7 @@ from pathlib import Path
 # metrics = ['AUROC', 'AUPR', 'AUPR ratio', 'AUPR gain', 'top_k_accuracy']
 metrics = [
         'AUROC',
+        'AUPR',
         'AUPR gain',
         'top_k_accuracy',
         'precision_at_k',
